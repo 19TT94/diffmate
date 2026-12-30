@@ -1,12 +1,19 @@
-import { screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ThemeProvider } from 'styled-components'
 import { describe, expect, it } from 'vitest'
+
+// Contexts
+import { AgentCardThemeContext } from '../../../contexts/settings'
 
 // Components
 import { Panel } from '../Panel'
 
 // Utils
 import { renderWithTheme } from '../../../test/render'
+
+// Styles
+import { darkTheme, theme } from '../../../styles/theme'
 
 function renderPanel() {
   return renderWithTheme(
@@ -125,5 +132,26 @@ describe('Panel', () => {
         name: 'Open explanation in a larger view',
       }),
     ).toBeNull()
+  })
+
+  it("An expanded agent card keeps the page's own dimmed backdrop", async () => {
+    const user = userEvent.setup()
+    render(
+      <ThemeProvider theme={darkTheme}>
+        <AgentCardThemeContext.Provider value={theme}>
+          <Panel tone="agent" title="Summary" name="summary" expandable>
+            body
+          </Panel>
+        </AgentCardThemeContext.Provider>
+      </ThemeProvider>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open summary in a larger view' }),
+    )
+
+    expect(
+      getComputedStyle(screen.getByTestId('panel-backdrop')).background,
+    ).toContain('rgba(1, 4, 9, 0.65)')
   })
 })

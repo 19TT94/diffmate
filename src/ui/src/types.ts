@@ -107,7 +107,11 @@ export interface SettingsColors {
   diffDelIntensity?: number
 }
 
+export type ModeSetting = 'light' | 'dark' | 'system'
+
 export interface Settings {
+  // Absent means system.
+  mode?: ModeSetting
   colors?: SettingsColors
   fileListWidth?: number
   conversationWidth?: number
@@ -115,7 +119,15 @@ export interface Settings {
 
 // null removes a field, as with PATCH /api/settings.
 export interface SettingsPatch {
+  mode?: ModeSetting | null
   colors?: { [K in keyof SettingsColors]?: SettingsColors[K] | null } | null
   fileListWidth?: number | null
   conversationWidth?: number | null
+}
+
+declare global {
+  interface Window {
+    // Written into the page by engine/httpServer.ts; absent under Vite dev.
+    __DIFFMATE_SETTINGS__?: Settings
+  }
 }

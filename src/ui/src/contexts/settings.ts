@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 
 // Types
+import type { AppTheme } from '../styles/theme'
 import type { Settings, SettingsPatch } from '../types'
 
 export interface SettingsContextValue {
@@ -11,5 +12,9 @@ export interface SettingsContextValue {
   // updateSettings to keep the change.
   previewSettings: (patch: SettingsPatch) => void
 }
+
+// The light theme with the user's colors, for agent cards, which stay light
+// in every mode. Null outside SettingsProvider.
+export const AgentCardThemeContext = createContext<AppTheme | null>(null)
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null)

@@ -460,3 +460,124 @@ test('PATCH /api/settings handles conversationWidth like fileListWidth', async (
     assert.deepEqual(await cleared.json(), {})
   })
 })
+
+test('The server saves the chosen mode and rejects any other value', async () => {
+  await withSettingsServer(async (apiUrl, settingsPath) => {
+    const url = apiUrl('/api/settings')
+    const saved = async (): Promise<unknown> =>
+      JSON.parse(await readFile(settingsPath, 'utf8'))
+
+    for (const mode of ['light', 'system', 'dark']) {
+      const res = await patchSettings(url, { mode })
+      assert.equal(res.status, 200)
+      assert.deepEqual(await res.json(), { mode })
+      assert.deepEqual(await saved(), { mode })
+    }
+
+    for (const mode of ['sepia', 'Dark', '', 1, true]) {
+      const res = await patchSettings(url, { mode })
+      assert.equal(res.status, 400, `accepted ${JSON.stringify(mode)}`)
+    }
+    assert.deepEqual(await saved(), { mode: 'dark' })
+
+    await patchSettings(url, { mode: null })
+    assert.deepEqual(await saved(), {})
+
+    // A hand-edited file is read leniently: the bad value is dropped.
+    await writeFile(settingsPath, '{"mode":"sepia","fileListWidth":300}')
+    const res = await fetch(url)
+    assert.deepEqual(await res.json(), { fileListWidth: 300 })
+  })
+})
+
+test('The page is served with the saved settings already in it', async () => {
+  const uiDir = await mkdtemp(path.join(tmpdir(), 'diffmate-ui-'))
+  await writeFile(
+    path.join(uiDir, 'index.html'),
+    '<html><head><title>diffmate</title></head><body></body></html>',
+  )
+  const settingsPath = path.join(uiDir, 'saved-settings.json')
+  const session = new ReviewSession('cli', {}, fixtureFiles())
+  const server = await startReviewServer(session, uiDir, uiDir, {
+    settingsPath,
+  })
+  // What the served page hands the app, and what it tells the browser
+  // before any script runs.
+  const load = async () => {
+    const res = await fetch(
+      `http://127.0.0.1:${server.port}/?token=${server.token}`,
+    )
+    assert.equal(res.status, 200)
+    const html = await res.text()
+    const head = html.slice(0, html.indexOf('</head>'))
+    const json = head.match(
+      /<script>window\.__DIFFMATE_SETTINGS__=(.*?)<\/script>/,
+    )?.[1]
+    assert.ok(json, `no settings in the page head: ${html}`)
+    return {
+      settings: JSON.parse(json) as unknown,
+      scheme: head.match(/<meta name="color-scheme" content="([^"]*)">/)?.[1],
+    }
+  }
+
+  try {
+    assert.deepEqual(await load(), { settings: {}, scheme: 'light dark' })
+
+    const saved = { mode: 'dark', colors: { agent: '#222244' } }
+    await writeFile(settingsPath, JSON.stringify(saved))
+    assert.deepEqual(await load(), { settings: saved, scheme: 'dark' })
+
+    await writeFile(settingsPath, '{"mode":"light"}')
+    assert.equal((await load()).scheme, 'light')
+
+    await writeFile(settingsPath, '{"mode":"system"}')
+    assert.equal((await load()).scheme, 'light dark')
+
+    await writeFile(settingsPath, '{not json')
+    assert.deepEqual(await load(), { settings: {}, scheme: 'light dark' })
+  } finally {
+    await server.close()
+  }
+})
+
+test('Settings are written into the page only when its URL has the session token', async () => {
+  const uiDir = await mkdtemp(path.join(tmpdir(), 'diffmate-ui-'))
+  await writeFile(path.join(uiDir, 'index.html'), '<head></head>')
+  const settingsPath = path.join(uiDir, 'saved-settings.json')
+  await writeFile(settingsPath, '{"mode":"dark"}')
+  const session = new ReviewSession('cli', {}, fixtureFiles())
+  const server = await startReviewServer(session, uiDir, uiDir, {
+    settingsPath,
+  })
+  const page = async (query: string) => {
+    const res = await fetch(`http://127.0.0.1:${server.port}/${query}`)
+    assert.equal(res.status, 200)
+    return res.text()
+  }
+
+  try {
+    assert.match(await page(`?token=${server.token}`), /__DIFFMATE_SETTINGS__/)
+    assert.equal(await page(''), '<head></head>')
+    assert.equal(await page('?token=wrong'), '<head></head>')
+  } finally {
+    await server.close()
+  }
+})
+
+test('The page holding settings is not cached', async () => {
+  const uiDir = await mkdtemp(path.join(tmpdir(), 'diffmate-ui-'))
+  await writeFile(path.join(uiDir, 'index.html'), '<head></head>')
+  const session = new ReviewSession('cli', {}, fixtureFiles())
+  const server = await startReviewServer(session, uiDir, uiDir, {
+    settingsPath: path.join(uiDir, 'saved-settings.json'),
+  })
+
+  try {
+    const res = await fetch(
+      `http://127.0.0.1:${server.port}/?token=${server.token}`,
+    )
+    assert.equal(res.headers.get('cache-control'), 'no-store')
+  } finally {
+    await server.close()
+  }
+})

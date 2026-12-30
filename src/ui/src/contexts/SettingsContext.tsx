@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { ReactNode } from 'react'
 import { ThemeProvider } from 'styled-components'
 
 // Contexts
-import { SettingsContext } from './settings'
+import { AgentCardThemeContext, SettingsContext } from './settings'
 import type { SettingsContextValue } from './settings'
 
 // Utils
@@ -12,21 +19,37 @@ import { mergeSettings } from '../lib/settings'
 import { applySettings } from '../lib/settingsTheme'
 
 // Styles
-import { theme as baseTheme } from '../styles/theme'
+import { darkTheme, theme as lightTheme } from '../styles/theme'
 
 // Types
 import type { Settings, SettingsPatch } from '../types'
 
-// Loads the user's saved settings once and themes the app with them.
+const DARK_QUERY = '(prefers-color-scheme: dark)'
+
+// matchMedia is missing outside a real browser; treat that as light.
+function subscribeToSystemScheme(onChange: () => void): () => void {
+  const query = window.matchMedia?.(DARK_QUERY)
+  query?.addEventListener('change', onChange)
+  return () => query?.removeEventListener('change', onChange)
+}
+
+function systemPrefersDark(): boolean {
+  return window.matchMedia?.(DARK_QUERY).matches ?? false
+}
+
+// Themes the app with the user's saved settings: the ones written into the
+// page, or else (under Vite dev) fetched once.
 // Updates apply immediately and save in the background; a failed save keeps
 // the change for this review rather than snapping back.
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>({})
+  const [served] = useState(() => window.__DIFFMATE_SETTINGS__)
+  const [settings, setSettings] = useState<Settings>(served ?? {})
   // Changes made before the saved settings arrive; replayed over them on
   // load so an early drag or pick isn't snapped back.
-  const earlyPatches = useRef<SettingsPatch[] | null>([])
+  const earlyPatches = useRef<SettingsPatch[] | null>(served ? null : [])
 
   useEffect(() => {
+    if (served) return
     let cancelled = false
     fetchSettings()
       .then((saved) => {
@@ -42,7 +65,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [served])
 
   const value = useMemo<SettingsContextValue>(
     () => ({
@@ -61,11 +84,36 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }),
     [settings],
   )
-  const theme = useMemo(() => applySettings(baseTheme, settings), [settings])
+  const systemDark = useSyncExternalStore(
+    subscribeToSystemScheme,
+    systemPrefersDark,
+  )
+  const mode = settings.mode ?? 'system'
+  const dark = mode === 'system' ? systemDark : mode === 'dark'
+  const theme = useMemo(
+    () => applySettings(dark ? darkTheme : lightTheme, settings),
+    [dark, settings],
+  )
+
+  const agentCardTheme = useMemo(
+    () => applySettings(lightTheme, settings),
+    [settings],
+  )
+
+  // Native controls and scrollbars follow the mode.
+  const scheme = theme.scheme ?? 'light'
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('color-scheme', scheme)
+    return () => {
+      document.documentElement.style.removeProperty('color-scheme')
+    }
+  }, [scheme])
 
   return (
     <SettingsContext.Provider value={value}>
-      <ThemeProvider theme={theme}>{children}</ThemeProvider>
+      <AgentCardThemeContext.Provider value={agentCardTheme}>
+        <ThemeProvider theme={theme}>{children}</ThemeProvider>
+      </AgentCardThemeContext.Provider>
     </SettingsContext.Provider>
   )
 }

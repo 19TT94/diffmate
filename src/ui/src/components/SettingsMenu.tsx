@@ -10,10 +10,15 @@ import { HIGHLIGHT_EDITOR_BG } from '../lib/cmTheme'
 import { DEFAULT_DIFF_INTENSITY } from '../lib/settingsTheme'
 
 // Types
-import type { SettingsColors, SettingsPatch } from '../types'
+import type { ModeSetting, SettingsColors, SettingsPatch } from '../types'
 
 const SWATCH_WIDTH = '2.5rem'
 const SWATCH_HEIGHT = '1.5rem'
+const MODES: { value: ModeSetting; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
 
 // The cog in the top bar and its popover of display settings. Inputs
 // preview on every `input` event (live) and save on the native `change`
@@ -145,13 +150,28 @@ export function SettingsMenu() {
             />
           </Field>
 
+          <ModeGroup>
+            <legend>Mode</legend>
+            {MODES.map(({ value, label }) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name={`${fieldId}-mode`}
+                  checked={(settings.mode ?? 'system') === value}
+                  onChange={() => updateSettings({ mode: value })}
+                />
+                {label}
+              </label>
+            ))}
+          </ModeGroup>
+
           <Footer>
             <Note>Saved for every review on this computer.</Note>
             <ResetButton
               type="button"
               onClick={() => updateSettings({ colors: null })}
             >
-              Reset to defaults
+              Reset colors
             </ResetButton>
           </Footer>
         </Popover>
@@ -296,7 +316,7 @@ const Popover = styled.div`
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ theme }) => theme.colors.tertiary};
-  box-shadow: 0 8px 24px rgb(31 35 40 / 0.12);
+  box-shadow: 0 8px 24px ${({ theme }) => theme.colors.shadowSoft};
   font-size: ${({ theme }) => theme.fontSizes.sm};
 `
 
@@ -394,6 +414,35 @@ const Percent = styled.span`
   color: ${({ theme }) => theme.colors.muted};
 `
 
+const ModeGroup = styled.fieldset`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[3]};
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: ${({ theme }) => theme.colors.secondary};
+
+  // Floated so the legend sits in the row, like the other fields' labels.
+  legend {
+    float: left;
+    margin-right: auto;
+    padding: 0;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing[1]};
+    cursor: pointer;
+  }
+
+  input {
+    margin: 0;
+    accent-color: ${({ theme }) => theme.colors.primary};
+  }
+`
+
 const Footer = styled.div`
   display: flex;
   flex-direction: column;
@@ -413,11 +462,9 @@ const ResetButton = styled.button`
   padding: 0;
   border: none;
   background: none;
-  color: ${({ theme }) => theme.colors.primary};
+  /* The way out of an unreadable custom color, so it can't use one. */
+  color: ${({ theme }) => theme.colors.secondary};
   font-size: ${({ theme }) => theme.fontSizes.sm};
+  text-decoration: underline;
   cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
 `

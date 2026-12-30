@@ -9,6 +9,9 @@ export function mergeSettings(
 ): Settings {
   const next: Settings = { ...current }
 
+  if (patch.mode === null) delete next.mode
+  else if (patch.mode !== undefined) next.mode = patch.mode
+
   if (patch.colors === null) {
     delete next.colors
   } else if (patch.colors) {

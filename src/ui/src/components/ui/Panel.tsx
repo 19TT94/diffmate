@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import styled, { css } from 'styled-components'
+import styled, { css, ThemeProvider } from 'styled-components'
+
+// Contexts
+import { AgentCardThemeContext } from '../../contexts/settings'
 
 export type PanelTone = 'neutral' | 'agent'
 
@@ -49,6 +52,7 @@ export function Panel({
   const expandRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const hasBody = children !== undefined && children !== null
+  const agentCardTheme = useContext(AgentCardThemeContext)
 
   useEffect(() => {
     if (!expanded) return
@@ -72,85 +76,94 @@ export function Panel({
     setExpanded(true)
   }
 
+  const card = (
+    <Section
+      className={className}
+      aria-labelledby={headingId}
+      role={expanded ? 'dialog' : undefined}
+      aria-modal={expanded ? true : undefined}
+      $tone={tone}
+      data-collapsed={collapsed || !hasBody}
+      data-expanded={expanded}
+    >
+      <Header $tone={tone}>
+        <Heading id={headingId}>
+          {badge && <Badge $tone={tone}>{badge}</Badge>}
+          <Title>{expanded ? (expandedTitle ?? title) : title}</Title>
+        </Heading>
+        {actions}
+        {expanded && expandedActions}
+        {expanded ? (
+          <IconButton
+            ref={closeRef}
+            type="button"
+            aria-label={`Close larger ${name} view`}
+            title="Close (Esc)"
+            onClick={() => setExpanded(false)}
+          >
+            <Icon viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </Icon>
+          </IconButton>
+        ) : (
+          <>
+            {expandable && (
+              <IconButton
+                ref={expandRef}
+                type="button"
+                aria-label={`Open ${name} in a larger view`}
+                title="Open in a larger view"
+                onClick={expand}
+              >
+                <Icon viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />
+                </Icon>
+              </IconButton>
+            )}
+            {hasBody && (
+              <IconButton
+                type="button"
+                aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`}
+                title={collapsed ? 'Show' : 'Hide'}
+                aria-expanded={!collapsed}
+                aria-controls={bodyId}
+                onClick={() => setCollapsed((value) => !value)}
+              >
+                <Chevron
+                  $collapsed={collapsed}
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6l4 4 4-4" />
+                </Chevron>
+              </IconButton>
+            )}
+          </>
+        )}
+      </Header>
+      {hasBody && (
+        // Hidden rather than unmounted, so editors keep their state.
+        <Body id={bodyId} hidden={collapsed} $tone={tone}>
+          {typeof children === 'function' ? children(expanded) : children}
+        </Body>
+      )}
+    </Section>
+  )
+
   return (
     <>
+      {/* Outside the card's theme: it dims the page, so follows its mode. */}
       {expanded && (
         <Backdrop
           data-testid="panel-backdrop"
           onClick={() => setExpanded(false)}
         />
       )}
-      <Section
-        className={className}
-        aria-labelledby={headingId}
-        role={expanded ? 'dialog' : undefined}
-        aria-modal={expanded ? true : undefined}
-        $tone={tone}
-        data-collapsed={collapsed || !hasBody}
-        data-expanded={expanded}
-      >
-        <Header $tone={tone}>
-          <Heading id={headingId}>
-            {badge && <Badge $tone={tone}>{badge}</Badge>}
-            <Title>{expanded ? (expandedTitle ?? title) : title}</Title>
-          </Heading>
-          {actions}
-          {expanded && expandedActions}
-          {expanded ? (
-            <IconButton
-              ref={closeRef}
-              type="button"
-              aria-label={`Close larger ${name} view`}
-              title="Close (Esc)"
-              onClick={() => setExpanded(false)}
-            >
-              <Icon viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" />
-              </Icon>
-            </IconButton>
-          ) : (
-            <>
-              {expandable && (
-                <IconButton
-                  ref={expandRef}
-                  type="button"
-                  aria-label={`Open ${name} in a larger view`}
-                  title="Open in a larger view"
-                  onClick={expand}
-                >
-                  <Icon viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />
-                  </Icon>
-                </IconButton>
-              )}
-              {hasBody && (
-                <IconButton
-                  type="button"
-                  aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`}
-                  title={collapsed ? 'Show' : 'Hide'}
-                  aria-expanded={!collapsed}
-                  aria-controls={bodyId}
-                  onClick={() => setCollapsed((value) => !value)}
-                >
-                  <Chevron
-                    $collapsed={collapsed}
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 6l4 4 4-4" />
-                  </Chevron>
-                </IconButton>
-              )}
-            </>
-          )}
-        </Header>
-        {hasBody && (
-          // Hidden rather than unmounted, so editors keep their state.
-          <Body id={bodyId} hidden={collapsed} $tone={tone}>
-            {typeof children === 'function' ? children(expanded) : children}
-          </Body>
-        )}
-      </Section>
+      {tone === 'agent' && agentCardTheme ? (
+        <ThemeProvider theme={agentCardTheme}>{card}</ThemeProvider>
+      ) : (
+        card
+      )}
     </>
   )
 }
@@ -165,7 +178,7 @@ const Backdrop = styled.div`
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgb(31 35 40 / 0.45);
+  background: ${({ theme }) => theme.colors.overlay};
 `
 
 // Attribute selectors outrank a single class, so collapsed and expanded
@@ -181,6 +194,9 @@ const Section = styled.section<{ $tone: PanelTone }>`
     $tone === 'agent'
       ? css`
           border: 3px solid ${theme.colors.agent};
+          /* The card's own text color and controls, not the page's. */
+          color: ${theme.colors.secondary};
+          color-scheme: light;
         `
       : css`
           border: 1px solid ${theme.colors.border};
@@ -197,7 +213,7 @@ const Section = styled.section<{ $tone: PanelTone }>`
     z-index: 50;
     max-height: none;
     min-height: 0;
-    box-shadow: 0 16px 48px rgb(31 35 40 / 0.3);
+    box-shadow: 0 16px 48px ${({ theme }) => theme.colors.shadow};
   }
 `
 

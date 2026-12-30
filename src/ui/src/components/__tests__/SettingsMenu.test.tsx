@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useTheme } from 'styled-components'
+import styled, { useTheme } from 'styled-components'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Contexts
@@ -12,6 +12,7 @@ import { SettingsMenu } from '../SettingsMenu'
 // Utils
 import * as api from '../../lib/api'
 import { diffTint } from '../../lib/settingsTheme'
+import { stubSystemScheme } from '../../test/systemScheme'
 
 // Styles
 import { theme } from '../../styles/theme'
@@ -141,7 +142,7 @@ describe('SettingsMenu', () => {
     })
     await user.click(cog())
 
-    await user.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+    await user.click(screen.getByRole('button', { name: 'Reset colors' }))
 
     expect(api.patchSettings).toHaveBeenCalledTimes(1)
     expect(api.patchSettings).toHaveBeenCalledWith({ colors: null })
@@ -172,5 +173,55 @@ describe('SettingsMenu', () => {
     expect(dialog()?.textContent).toMatch(
       /saved for every review on this computer/i,
     )
+  })
+})
+
+const Surface = styled.div`
+  background-color: ${({ theme }) => theme.colors.background};
+`
+
+describe('SettingsMenu mode', () => {
+  it('Choosing Light or Dark overrides the system without remounting the app', async () => {
+    const user = userEvent.setup()
+    const system = stubSystemScheme(true)
+    vi.mocked(api.fetchSettings).mockResolvedValue({})
+    vi.mocked(api.patchSettings).mockResolvedValue({})
+    render(
+      <SettingsProvider>
+        <Surface data-testid="surface">
+          <input aria-label="draft" />
+        </Surface>
+        <SettingsMenu />
+      </SettingsProvider>,
+    )
+    await act(async () => {})
+    const background = () =>
+      getComputedStyle(screen.getByTestId('surface')).backgroundColor
+    const draft = screen.getByLabelText('draft')
+    await user.type(draft, 'kept')
+    await user.click(cog())
+    const choice = (name: string) => screen.getByRole('radio', { name })
+    expect(choice('System')).toBeChecked()
+
+    await user.click(choice('Light'))
+    expect(choice('Light')).toBeChecked()
+    expect(background()).toBe('rgb(246, 248, 250)')
+    expect(api.patchSettings).toHaveBeenLastCalledWith({ mode: 'light' })
+    act(() => system.setDark(false))
+    act(() => system.setDark(true))
+    expect(background()).toBe('rgb(246, 248, 250)')
+
+    act(() => system.setDark(false))
+    await user.click(choice('Dark'))
+    expect(background()).toBe('rgb(13, 17, 23)')
+    expect(api.patchSettings).toHaveBeenLastCalledWith({ mode: 'dark' })
+
+    await user.click(choice('System'))
+    expect(background()).toBe('rgb(246, 248, 250)')
+    expect(api.patchSettings).toHaveBeenLastCalledWith({ mode: 'system' })
+
+    expect(screen.getByLabelText('draft')).toBe(draft)
+    expect(draft).toHaveValue('kept')
+    system.restore()
   })
 })

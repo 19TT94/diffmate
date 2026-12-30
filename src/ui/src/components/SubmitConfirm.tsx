@@ -74,7 +74,7 @@ const Backdrop = styled.div`
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgb(31 35 40 / 0.45);
+  background: ${({ theme }) => theme.colors.overlay};
 `
 
 const Dialog = styled.div`
@@ -87,7 +87,7 @@ const Dialog = styled.div`
   padding: ${({ theme }) => theme.spacing[4]};
   border-radius: ${({ theme }) => theme.radii.md};
   background: ${({ theme }) => theme.colors.tertiary};
-  box-shadow: 0 16px 48px rgb(31 35 40 / 0.3);
+  box-shadow: 0 16px 48px ${({ theme }) => theme.colors.shadow};
 `
 
 const Message = styled.p`
