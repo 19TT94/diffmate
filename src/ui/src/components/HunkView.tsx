@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import styled from 'styled-components'
 
 // Components
@@ -21,7 +22,6 @@ interface HunkViewProps {
   isFocused: boolean
   onFocus: () => void
   onSetStatus: (status: HunkStatus) => void
-  onFileChange: (content: string) => void
   fileContent: string | null
   fileContentError: string | null
   fileContentLoading: boolean
@@ -34,19 +34,32 @@ interface HunkViewProps {
   position: { index: number; total: number }
   // An unanswered question is about this hunk.
   hasOpenQuestions: boolean
-  // The file pane can't be edited (a branch that isn't checked out).
-  readOnly?: boolean
 }
 
-// A borderless toolbar over the hunk's summary, then two separate bordered
-// panels: the diff (old vs new, one scrollbar) and the whole-file editor.
+// The agent's structured notes as labelled paragraphs, else its free-form
+// summary.
+function commentaryMarkdown(hunk: Hunk): string {
+  const c = hunk.commentary
+  if (!c) return hunk.summary ?? ''
+  return [
+    ['What', c.what],
+    ['Context', c.context],
+    ['Why', c.why],
+    ['Tests', c.tests],
+  ]
+    .filter((part): part is [string, string] => part[1] !== null)
+    .map(([label, text]) => `**${label}.** ${text}`)
+    .join('\n\n')
+}
+
+// A borderless toolbar over the agent's explanation, then the diff panel
+// (old vs new, one scrollbar). Its larger view can switch to the whole file.
 export function HunkView({
   hunk,
   filePath,
   isFocused,
   onFocus,
   onSetStatus,
-  onFileChange,
   fileContent,
   fileContentError,
   fileContentLoading,
@@ -56,21 +69,20 @@ export function HunkView({
   onNext,
   position,
   hasOpenQuestions,
-  readOnly = false,
 }: HunkViewProps) {
-  const newSide = fileContentLoading ? (
+  const [diffView, setDiffView] = useState<'diff' | 'file'>('diff')
+  // The whole file in the larger diff view: read-only, scrolled to the hunk.
+  const fullFile = fileContentLoading ? (
     <Placeholder>Loading file…</Placeholder>
-  ) : fileContentError ? (
-    <Placeholder>{fileContentError}</Placeholder>
   ) : fileContent === null ? (
-    <Placeholder>No content available.</Placeholder>
+    <Placeholder>{fileContentError ?? 'No content available.'}</Placeholder>
   ) : (
     <FileEditor
       content={fileContent}
       filePath={filePath}
       hunk={hunk}
-      onDocChanged={onFileChange}
-      readOnly={readOnly}
+      onDocChanged={() => {}}
+      readOnly
     />
   )
 
@@ -135,17 +147,17 @@ export function HunkView({
         </Button>
       </Toolbar>
 
-      {hunk.summary !== null && (
-        <Panel
+      {(hunk.commentary || hunk.summary !== null) && (
+        <ExplanationPanel
           tone="agent"
           badge="agent"
           name="explanation"
           title="Explanation"
         >
           <PanelProse>
-            <Markdown>{hunk.summary}</Markdown>
+            <Markdown>{commentaryMarkdown(hunk)}</Markdown>
           </PanelProse>
-        </Panel>
+        </ExplanationPanel>
       )}
 
       <DiffPanel
@@ -155,29 +167,26 @@ export function HunkView({
         actions={
           <ViewModeToggle layout={layout} onLayoutChange={onLayoutChange} />
         }
+        expandedActions={
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-pressed={diffView === 'file'}
+            title="Switch between this hunk's diff and the whole file, opened at the hunk"
+            onClick={() => setDiffView(diffView === 'file' ? 'diff' : 'file')}
+          >
+            {diffView === 'file' ? 'Show diff' : 'View full file'}
+          </Button>
+        }
       >
-        <HunkDiff hunk={hunk} filePath={filePath} layout={layout} />
-      </DiffPanel>
-
-      <EditorPanel
-        title={
-          readOnly ? (
-            <>
-              File{' '}
-              <ReadOnlyNote>
-                Read-only: this branch isn&apos;t checked out
-              </ReadOnlyNote>
-            </>
+        {(expanded) =>
+          expanded && diffView === 'file' ? (
+            <FullFile>{fullFile}</FullFile>
           ) : (
-            'File'
+            <HunkDiff hunk={hunk} filePath={filePath} layout={layout} />
           )
         }
-        name="file"
-        expandable
-        expandedTitle={filePath}
-      >
-        {newSide}
-      </EditorPanel>
+      </DiffPanel>
     </Container>
   )
 }
@@ -233,21 +242,24 @@ const Decision = styled.span<{ $status: 'approved' | 'rejected' }>`
   background: color-mix(in srgb, currentColor 12%, transparent);
 `
 
-// Sized to its content up to 45% of the column; the editor takes the rest.
-const DiffPanel = styled(Panel)`
+// Shrinks before the code panels but never to a sliver; its body scrolls.
+const ExplanationPanel = styled(Panel)`
   flex: 0 1 auto;
-  max-height: 45%;
+  min-height: 7rem;
+  max-height: 40%;
 `
 
-const ReadOnlyNote = styled.span`
-  margin-left: ${({ theme }) => theme.spacing[2]};
-  font-weight: ${({ theme }) => theme.fontWeights.normal};
-  color: ${({ theme }) => theme.colors.muted};
-`
-
-const EditorPanel = styled(Panel)`
+const FullFile = styled.div`
   flex: 1;
-  min-height: 8rem;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+`
+
+// Takes the column's remaining height; the panel's body scrolls.
+const DiffPanel = styled(Panel)`
+  flex: 1 1 auto;
+  min-height: 10rem;
 `
 
 const Placeholder = styled.div`

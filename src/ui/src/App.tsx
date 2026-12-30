@@ -34,6 +34,8 @@ const App = () => {
   const [diffLayout, setDiffLayout] = useState<DiffLayout>('side-by-side')
   const [conversationOpen, setConversationOpen] = useState(false)
   const [confirmingSubmit, setConfirmingSubmit] = useState(false)
+  // Agent-led reviews hide the agent's routine hunks until asked.
+  const [showAll, setShowAll] = useState(false)
   // Answers the reviewer has had the drawer open for; the rest are unseen.
   const [seenAnswerIds, setSeenAnswerIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -50,19 +52,32 @@ const App = () => {
     setSeenAnswerIds(new Set(answeredIds))
   }
   const openQuestions = questions.filter(isOpen).length + sendingQuestions
-  // The confirm only asks about open questions; once they're all answered
-  // there's nothing to confirm, so the reviewer just submits again.
-  if (confirmingSubmit && openQuestions === 0) {
+  const allHunks = flattenHunks(session)
+  const routineHunks = allHunks.filter((entry) => entry.hunk.tier === 'routine')
+  const unreviewedRoutine = routineHunks.filter(
+    (entry) => entry.hunk.status === 'pending',
+  ).length
+  // The confirm asks about open questions and unreviewed routine hunks;
+  // once neither is left there's nothing to confirm.
+  if (confirmingSubmit && openQuestions === 0 && unreviewedRoutine === 0) {
     setConfirmingSubmit(false)
   }
 
-  const flatHunks = flattenHunks(session)
-  const hunkIdsByFile =
-    session?.files.map((file) => file.hunks.map((hunk) => hunk.id)) ?? []
+  const flatHunks = flattenHunks(session, showAll)
+  const visibleFiles = (session?.files ?? [])
+    .map((file) => ({
+      ...file,
+      hunks: file.hunks.filter((hunk) => showAll || hunk.tier !== 'routine'),
+    }))
+    .filter((file) => file.hunks.length > 0)
+  const hunkIdsByFile = visibleFiles.map((file) =>
+    file.hunks.map((hunk) => hunk.id),
+  )
   const currentIndex = flatHunks.findIndex(
     (entry) => entry.hunk.id === focusedHunkId,
   )
-  const currentEntry = currentIndex === -1 ? null : flatHunks[currentIndex]!
+  // A focus on a hunk that just got hidden falls back to the first visible.
+  const currentEntry = flatHunks[currentIndex === -1 ? 0 : currentIndex] ?? null
   const currentPath = currentEntry?.file.path ?? null
   const { prev: prevHunkId, next: nextHunkId } = currentEntry
     ? adjacentHunkIds(
@@ -106,7 +121,7 @@ const App = () => {
   // Open questions get one confirm step; the agent answers them in its
   // summary instead.
   function requestSubmit(): void {
-    if (openQuestions > 0) setConfirmingSubmit(true)
+    if (openQuestions > 0 || unreviewedRoutine > 0) setConfirmingSubmit(true)
     else submitReview()
   }
 
@@ -134,6 +149,8 @@ const App = () => {
   }
 
   const hasAgent = session.mode === 'mcp'
+  const agentLed =
+    hasAgent && allHunks.some((entry) => entry.hunk.tier === 'routine')
 
   return (
     <Shell>
@@ -152,10 +169,19 @@ const App = () => {
               }
             : null
         }
+        routine={
+          agentLed
+            ? {
+                count: routineHunks.length,
+                showAll,
+                onToggle: () => setShowAll((value) => !value),
+              }
+            : null
+        }
       />
       <Layout>
         <FileList
-          files={session.files}
+          files={visibleFiles}
           currentPath={currentPath}
           onSelectFile={onSelectFile}
           onBulkSetStatus={handleBulkSetStatus}
@@ -164,32 +190,33 @@ const App = () => {
           openQuestionPaths={openQuestionPaths(session.files, questions)}
         />
         <FileView>
-          <AgentContext
-            mode={session.mode}
-            title={session.title}
-            summary={session.summary}
-          />
-          {session.files.length === 0 ? (
-            <EmptyState>No changes to review.</EmptyState>
-          ) : currentEntry ? (
-            <HunkStepper
-              file={currentEntry.file}
-              hunk={currentEntry.hunk}
-              onPrev={prevHunkId ? () => setFocusedHunkId(prevHunkId) : null}
-              onNext={nextHunkId ? () => setFocusedHunkId(nextHunkId) : null}
-              onSetStatus={handleSetStatus}
-              layout={diffLayout}
-              onLayoutChange={setDiffLayout}
-              hasOpenQuestions={openQuestionHunkIds(questions).has(
-                currentEntry.hunk.id,
-              )}
-              readOnly={session.readOnly}
+          <>
+            <AgentContext
+              mode={session.mode}
+              title={session.title}
+              summary={session.summary}
             />
-          ) : (
-            <EmptyState>
-              Nothing to review — see the file list for status.
-            </EmptyState>
-          )}
+            {session.files.length === 0 ? (
+              <EmptyState>No changes to review.</EmptyState>
+            ) : currentEntry ? (
+              <HunkStepper
+                file={currentEntry.file}
+                hunk={currentEntry.hunk}
+                onPrev={prevHunkId ? () => setFocusedHunkId(prevHunkId) : null}
+                onNext={nextHunkId ? () => setFocusedHunkId(nextHunkId) : null}
+                onSetStatus={handleSetStatus}
+                layout={diffLayout}
+                onLayoutChange={setDiffLayout}
+                hasOpenQuestions={openQuestionHunkIds(questions).has(
+                  currentEntry.hunk.id,
+                )}
+              />
+            ) : (
+              <EmptyState>
+                Nothing to review — see the file list for status.
+              </EmptyState>
+            )}
+          </>
         </FileView>
         {hasAgent && conversationOpen && (
           <ConversationDrawer
@@ -209,6 +236,7 @@ const App = () => {
       {confirmingSubmit && (
         <SubmitConfirm
           openQuestions={openQuestions}
+          unreviewedRoutine={unreviewedRoutine}
           onCancel={() => setConfirmingSubmit(false)}
           onConfirm={confirmSubmit}
         />
@@ -238,6 +266,9 @@ const FileView = styled.main`
   display: flex;
   flex-direction: column;
   padding: ${({ theme }) => theme.spacing[4]};
+  /* Panels keep a minimum height; on a short window the column scrolls
+     instead of crushing the code. */
+  overflow-y: auto;
 `
 
 const EmptyState = styled.div`

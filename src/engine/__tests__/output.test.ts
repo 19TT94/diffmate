@@ -294,3 +294,46 @@ test('renderMarkdown adds an Unanswered questions section only when there are so
   assert.match(markdown, new RegExp(session.files[0]!.path))
   assert.match(markdown, /why at all\?/)
 })
+
+// The agent lists a1 and b1 as key, so every other hunk is routine.
+function agentLedSession(): ReviewSession {
+  return new ReviewSession('mcp', {}, fixtureFiles(), {
+    title: null,
+    summary: null,
+    hunkSummaries: [
+      { path: 'a.txt', hunk: 1, why: 'core change' },
+      { path: 'b.ts', hunk: 1, why: 'caller' },
+    ],
+  })
+}
+
+test('buildReport lists routine hunks the reviewer never touched as unreviewed, not approved', () => {
+  const session = agentLedSession()
+  // c1 was reviewed and a2 carries a comment: neither is unreviewed.
+  session.setHunkStatus('c1', 'approved')
+  session.setHunkComment('a2', 'rename this')
+
+  const report = buildReport(session)
+
+  assert.deepEqual(
+    report.unreviewedRoutine.map((entry) => entry.hunkId),
+    ['b2', 'c2'],
+  )
+  assert.equal(report.counts.approved, 1)
+})
+
+test('renderMarkdown has a Not reviewed section that says unreviewed is not approved', () => {
+  const markdown = renderMarkdown(buildReport(agentLedSession()))
+
+  assert.match(markdown, /\*\*Not reviewed \(routine\):\*\* 4/)
+  assert.match(markdown, /## Not reviewed \(routine\)/)
+  assert.match(markdown, /never as approved/)
+  assert.match(markdown, /c\.js/)
+})
+
+test('a review with no agent-picked key hunks reports nothing as unreviewed', () => {
+  const report = buildReport(new ReviewSession('cli', {}, fixtureFiles()))
+
+  assert.deepEqual(report.unreviewedRoutine, [])
+  assert.doesNotMatch(renderMarkdown(report), /Not reviewed/)
+})

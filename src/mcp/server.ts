@@ -84,13 +84,25 @@ const TOOLS = [
             'to place a file in the order without an explanation, e.g. when ' +
             "reviewing code you didn't write, explain only what is worth " +
             'pointing out. Entries that match no hunk come back as ' +
-            'unmatchedSummaries.',
+            'unmatchedSummaries. You decide what a reviewer must see: list ' +
+            'only the hunks worth their attention (behaviour, interfaces, ' +
+            'schema, auth, control flow, error handling, non-obvious ' +
+            'decisions) and any hunk you leave out is shown as routine, ' +
+            'hidden unless the reviewer shows all. Prefer what / context / ' +
+            'why (and tests) over summary: what the hunk does, what to know ' +
+            'from other files (path:line), and why this way including the ' +
+            'alternative you rejected.',
           items: {
             type: 'object',
             properties: {
               path: { type: 'string' },
               hunk: { type: 'integer', minimum: 1 },
               summary: { type: 'string' },
+              what: { type: 'string' },
+              context: { type: 'string' },
+              why: { type: 'string' },
+              tests: { type: 'string' },
+              routine: { type: 'boolean' },
             },
             required: ['path', 'hunk'],
           },

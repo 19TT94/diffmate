@@ -24,7 +24,7 @@
             "newStart": 3,
             "newLines": 13,
             "status": "pending",
-            "summary": "Button only had a variant prop. Adding an optional size (sm/md, default md) so compact toolbar actions can share the same component without a one-off styled override.",
+            "summary": null,
             "comment": null,
             "editedContent": null,
             "lines": [
@@ -106,7 +106,14 @@
                 "oldLineNumber": 12,
                 "newLineNumber": 15
               }
-            ]
+            ],
+            "tier": "key",
+            "commentary": {
+              "what": "Adds an optional size prop (sm or md, default md) to Button.",
+              "context": "Toolbar.tsx:14 passes size=\"sm\"; no other caller changes because md is the default.",
+              "why": "A prop rather than a one-off styled override, so every compact action shares one component. Rejected: a separate CompactButton, which would duplicate the variants.",
+              "tests": "none (exempt: types only; covered by the Button render test below)."
+            }
           },
           {
             "id": "src/ui/src/components/ui/Button.tsx@@@@ -13,15 +16,20 @@",
@@ -116,7 +123,7 @@
             "newStart": 16,
             "newLines": 20,
             "status": "pending",
-            "summary": "Wiring size through to StyledButton and adding a hover brightness filter so primary/secondary/ghost all share the same interaction cue instead of per-variant hover colors.",
+            "summary": null,
             "comment": null,
             "editedContent": null,
             "lines": [
@@ -246,7 +253,14 @@
                 "oldLineNumber": 27,
                 "newLineNumber": 35
               }
-            ]
+            ],
+            "tier": "key",
+            "commentary": {
+              "what": "Threads size into the styled button and adds one hover cue for all variants.",
+              "context": "Reads the size added in the first step; theme tokens at styles/theme.ts:48.",
+              "why": "One hover brightness filter replaces per-variant hover colours, so a new variant needs no hover rule.",
+              "tests": "renders the compact size and keeps the default (Button.test.tsx:21)."
+            }
           }
         ]
       },
@@ -299,7 +313,9 @@
                 "oldLineNumber": null,
                 "newLineNumber": 5
               }
-            ]
+            ],
+            "tier": "routine",
+            "commentary": null
           }
         ]
       }

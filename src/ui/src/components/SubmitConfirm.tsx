@@ -6,6 +6,8 @@ import { Button } from './ui/Button'
 
 interface SubmitConfirmProps {
   openQuestions: number
+  // Routine hunks the reviewer never opened; reported as unreviewed.
+  unreviewedRoutine?: number
   onCancel: () => void
   onConfirm: () => void
 }
@@ -14,6 +16,7 @@ interface SubmitConfirmProps {
 // agent answers them in its summary instead.
 export function SubmitConfirm({
   openQuestions,
+  unreviewedRoutine = 0,
   onCancel,
   onConfirm,
 }: SubmitConfirmProps) {
@@ -33,10 +36,20 @@ export function SubmitConfirm({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onCancel])
 
-  const message =
-    openQuestions === 1
-      ? "1 question hasn't been answered. The agent will answer it in its summary."
-      : `${openQuestions} questions haven't been answered. The agent will answer them in its summary.`
+  const parts: string[] = []
+  if (openQuestions > 0) {
+    parts.push(
+      openQuestions === 1
+        ? "1 question hasn't been answered. The agent will answer it in its summary."
+        : `${openQuestions} questions haven't been answered. The agent will answer them in its summary.`,
+    )
+  }
+  if (unreviewedRoutine > 0) {
+    parts.push(
+      `${unreviewedRoutine} routine ${unreviewedRoutine === 1 ? 'hunk was' : 'hunks were'} never reviewed. They go back to the agent as unreviewed, not approved.`,
+    )
+  }
+  const message = parts.join(' ')
 
   return (
     <>

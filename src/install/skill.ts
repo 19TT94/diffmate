@@ -45,15 +45,24 @@ From the user's request:
 ## Start the review
 
 Call \`start_review\` with a short \`title\` and a \`summary\` of what the
-change does and why. Add \`hunkSummaries\` in the order a human should read
-the change, so what a change depends on comes first:
+change does and why. You decide what the reviewer must see: list in
+\`hunkSummaries\` only the hunks that need a reviewer's attention (behavior
+changes, public interfaces, schema, auth, control flow, error handling, and
+any non-obvious decision), in the order to read them: the entry point first,
+then what it depends on. Any hunk you leave out is shown as routine and hidden
+until the reviewer asks to see everything, so leave out renames, formatting,
+imports and mechanical edits.
 
-- **Your own changes:** one entry per hunk, saying why you made it and how
-  it connects to what follows.
-- **Code you didn't write** (a PR or someone else's branch): only hunks
-  worth pointing out, such as risky logic or a missing test. Leave
-  \`summary\` out of an entry to place its file in the order without a
-  comment. Don't add a disclaimer.
+Give each entry \`what\`, \`context\` and \`why\`, one or two lines each:
+
+- \`what\`: what the hunk does.
+- \`context\`: what to know from other files, as \`path:line\` pointers.
+- \`why\`: why it is done this way, including the alternative you rejected.
+- \`tests\` (optional): the test that covers it and what it proves.
+
+For **code you didn't write** (a PR or someone else's branch), list only hunks
+worth pointing out, such as risky logic or a missing test. Don't add a
+disclaimer.
 
 Share the returned \`url\` with the user, since the browser may not have
 opened.
@@ -72,8 +81,10 @@ Call \`wait_for_activity\` again after each result:
 
 **Your own changes:** leave approved hunks alone. Change every rejected
 hunk as its comment asks (no comment means revert it), and factor in
-comments on pending hunks. Answer any \`unansweredQuestions\` in your
-summary. Call \`end_review\`, then summarize what you changed.
+comments on pending hunks. Hunks listed under \`Not reviewed (routine)\`
+were never looked at: treat them as unreviewed, never as approved, and don't
+read the lack of feedback on them as sign-off. Answer any
+\`unansweredQuestions\` in your summary. Call \`end_review\`, then summarize what you changed.
 
 **Code you didn't write:** call \`end_review\`, then draft a GitHub review:
 

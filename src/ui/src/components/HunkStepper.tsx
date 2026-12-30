@@ -15,11 +15,9 @@ interface HunkStepperProps {
   onPrev: (() => void) | null
   onNext: (() => void) | null
   onSetStatus: (hunkId: string, status: HunkStatus) => void
-  onFileChange?: (content: string) => void
   layout: DiffLayout
   onLayoutChange: (layout: DiffLayout) => void
   hasOpenQuestions: boolean
-  readOnly?: boolean
 }
 
 export function HunkStepper({
@@ -28,11 +26,9 @@ export function HunkStepper({
   onPrev,
   onNext,
   onSetStatus,
-  onFileChange,
   layout,
   onLayoutChange,
   hasOpenQuestions,
-  readOnly = false,
 }: HunkStepperProps) {
   const {
     content: fileContent,
@@ -51,7 +47,6 @@ export function HunkStepper({
         isFocused={false}
         onFocus={() => {}}
         onSetStatus={(status) => onSetStatus(hunk.id, status)}
-        onFileChange={onFileChange ?? (() => {})}
         fileContent={fileContent}
         fileContentError={fileContentError}
         fileContentLoading={fileContentLoading}
@@ -60,7 +55,6 @@ export function HunkStepper({
         onPrev={onPrev}
         onNext={onNext}
         hasOpenQuestions={hasOpenQuestions}
-        readOnly={readOnly}
         position={{
           index: file.hunks.findIndex((entry) => entry.id === hunk.id),
           total: file.hunks.length,

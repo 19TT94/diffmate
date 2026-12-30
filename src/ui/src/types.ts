@@ -27,8 +27,18 @@ export interface Question {
   answeredAt: number | null
 }
 
+export interface Commentary {
+  what: string | null
+  context: string | null
+  why: string | null
+  tests: string | null
+}
+
 export interface Hunk {
   id: string
+  // Absent on CLI reviews and older servers; treat as 'key'.
+  tier?: 'key' | 'routine'
+  commentary?: Commentary | null
   header: string
   oldStart: number
   oldLines: number

@@ -49,3 +49,17 @@ test('the skill covers uncommitted changes, a branch, and a PR URL', () => {
   assert.match(body, /ask before posting it/)
   assert.match(body, /Never edit, commit to or push/)
 })
+
+test('the skill has the agent pick key hunks and treat unreviewed ones as unreviewed', () => {
+  const { body } = split(renderSkill('claude'))
+
+  // The agent decides what a reviewer must see; the rest is routine.
+  assert.match(body, /only the hunks that need a reviewer/)
+  assert.match(body, /leave out[^.]*routine/)
+  // Commentary is structured and names the rejected alternative.
+  assert.match(body, /`what`, `context` and `why`/)
+  assert.match(body, /alternative you rejected/)
+  // Unreviewed routine hunks are never read as approved.
+  assert.match(body, /Not reviewed \(routine\)/)
+  assert.match(body, /never as approved/)
+})

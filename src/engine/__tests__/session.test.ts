@@ -330,3 +330,16 @@ test('end marks the review ended and emits review_ended', () => {
     { sessionId: session.id, reason: 'Applying your feedback' },
   ])
 })
+
+test('treats every hunk as key when the agent marks all of its entries routine', () => {
+  const session = new ReviewSession('mcp', {}, fixtureFiles(), {
+    title: null,
+    summary: null,
+    hunkSummaries: [{ path: 'a.txt', hunk: 1, routine: true }],
+  })
+
+  const tiers = session.files.flatMap((file) =>
+    file.hunks.map((hunk) => hunk.tier),
+  )
+  assert.deepEqual(tiers, ['key'])
+})

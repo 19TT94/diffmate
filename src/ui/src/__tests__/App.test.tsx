@@ -335,7 +335,7 @@ describe('App branch review', () => {
     expect(screen.getByRole('banner')).not.toHaveTextContent('→')
   })
 
-  it('locks the file pane of a read-only review but still takes decisions', async () => {
+  it('still takes decisions on a read-only review', async () => {
     const user = userEvent.setup()
     await renderApp(
       fixtureSession({
@@ -343,17 +343,6 @@ describe('App branch review', () => {
         readOnly: true,
       }),
     )
-
-    expect(
-      screen.getByText("Read-only: this branch isn't checked out"),
-    ).toBeTruthy()
-    const editor = await screen.findByTestId('cm-editable')
-    await waitFor(() => {
-      expect(editor.querySelector('.cm-content')).toHaveAttribute(
-        'contenteditable',
-        'false',
-      )
-    })
 
     await user.click(screen.getByRole('button', { name: /^Approve/ }))
     expect(api.setHunkStatus).toHaveBeenCalledWith('a.ts@@1', 'approved')

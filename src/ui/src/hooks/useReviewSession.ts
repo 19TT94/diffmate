@@ -24,10 +24,16 @@ export interface FlatHunk {
   hunk: Hunk
 }
 
-export function flattenHunks(session: ReviewSessionSummary | null): FlatHunk[] {
+// The agent's routine hunks are left out unless `showAll`.
+export function flattenHunks(
+  session: ReviewSessionSummary | null,
+  showAll = true,
+): FlatHunk[] {
   if (!session) return []
   return session.files.flatMap((file) =>
-    file.hunks.map((hunk) => ({ file, hunk })),
+    file.hunks
+      .filter((hunk) => showAll || hunk.tier !== 'routine')
+      .map((hunk) => ({ file, hunk })),
   )
 }
 

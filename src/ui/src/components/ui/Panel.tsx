@@ -18,8 +18,11 @@ interface PanelProps {
   expandable?: boolean
   // Replaces the title in the larger view, which has no surrounding context.
   expandedTitle?: ReactNode
-  // The body; without one there is nothing to collapse.
-  children?: ReactNode
+  // Extra header controls shown only in the larger view.
+  expandedActions?: ReactNode
+  // The body; without one there is nothing to collapse. A function gets
+  // whether the larger view is open.
+  children?: ReactNode | ((expanded: boolean) => ReactNode)
   className?: string
 }
 
@@ -35,6 +38,7 @@ export function Panel({
   actions,
   expandable = false,
   expandedTitle,
+  expandedActions,
   children,
   className,
 }: PanelProps) {
@@ -91,6 +95,7 @@ export function Panel({
             <Title>{expanded ? (expandedTitle ?? title) : title}</Title>
           </Heading>
           {actions}
+          {expanded && expandedActions}
           {expanded ? (
             <IconButton
               ref={closeRef}
@@ -142,7 +147,7 @@ export function Panel({
         {hasBody && (
           // Hidden rather than unmounted, so editors keep their state.
           <Body id={bodyId} hidden={collapsed} $tone={tone}>
-            {children}
+            {typeof children === 'function' ? children(expanded) : children}
           </Body>
         )}
       </Section>
@@ -304,6 +309,9 @@ const Body = styled.div<{ $tone: PanelTone }>`
   flex-direction: column;
   background: ${({ $tone, theme }) =>
     $tone === 'agent' ? theme.colors.background : theme.colors.tertiary};
+  /* Agent text is prose of unknown length: scroll it when the panel is
+     squeezed rather than cutting it off. */
+  overflow-y: ${({ $tone }) => ($tone === 'agent' ? 'auto' : 'visible')};
 
   &[hidden] {
     display: none;

@@ -292,6 +292,8 @@ export class SessionController {
   }
 }
 
+const OPTIONAL_TEXT_FIELDS = ['what', 'context', 'why', 'tests'] as const
+
 export function isHunkSummary(value: unknown): value is HunkSummaryInput {
   if (typeof value !== 'object' || value === null) return false
   const entry = value as Record<string, unknown>
@@ -299,7 +301,11 @@ export function isHunkSummary(value: unknown): value is HunkSummaryInput {
     typeof entry.path === 'string' &&
     Number.isInteger(entry.hunk) &&
     (entry.hunk as number) >= 1 &&
-    (entry.summary === undefined || typeof entry.summary === 'string')
+    (entry.summary === undefined || typeof entry.summary === 'string') &&
+    OPTIONAL_TEXT_FIELDS.every(
+      (field) => entry[field] === undefined || typeof entry[field] === 'string',
+    ) &&
+    (entry.routine === undefined || typeof entry.routine === 'boolean')
   )
 }
 
