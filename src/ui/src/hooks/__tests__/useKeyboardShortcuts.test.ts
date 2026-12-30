@@ -107,4 +107,26 @@ describe('useKeyboardShortcuts', () => {
     expect(onSetStatus).not.toHaveBeenCalled()
     textarea.remove()
   })
+
+  it('Typing in a settings picker changes no hunk', () => {
+    const onSetStatus = vi.fn()
+    renderHook(() =>
+      useKeyboardShortcuts({
+        hunkIdsByFile: [['a1']],
+        focusedHunkId: 'a1',
+        onFocusHunk: vi.fn(),
+        onSetStatus,
+        onFocusComment: vi.fn(),
+        onSubmit: vi.fn(),
+      }),
+    )
+    const picker = document.body.appendChild(document.createElement('select'))
+
+    for (const key of ['d', 'a', 'r', 'k']) {
+      picker.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    }
+    picker.remove()
+
+    expect(onSetStatus).not.toHaveBeenCalled()
+  })
 })

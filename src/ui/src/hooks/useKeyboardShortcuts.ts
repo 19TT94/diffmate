@@ -57,7 +57,9 @@ export function useKeyboardShortcuts({
     function handleKeyDown(event: KeyboardEvent): void {
       const editing =
         event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLInputElement
+        event.target instanceof HTMLInputElement ||
+        // Letters typed into a picker choose an option.
+        event.target instanceof HTMLSelectElement
       const mod = event.metaKey || event.ctrlKey
 
       if (mod && event.key === 'Enter') {

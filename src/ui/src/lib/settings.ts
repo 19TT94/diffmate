@@ -12,6 +12,9 @@ export function mergeSettings(
   if (patch.mode === null) delete next.mode
   else if (patch.mode !== undefined) next.mode = patch.mode
 
+  if (patch.cardLook === null) delete next.cardLook
+  else if (patch.cardLook !== undefined) next.cardLook = patch.cardLook
+
   if (patch.colors === null) {
     delete next.colors
   } else if (patch.colors) {
