@@ -3,10 +3,15 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
+const MODES = ['light', 'dark', 'system'] as const
+export type ModeSetting = (typeof MODES)[number]
+
 // User preferences for the review UI, kept outside any repo so they survive
 // across reviews (each review serves on a new port, so the browser's own
 // storage doesn't). The only file a review writes.
 export interface Settings {
+  // Absent means system.
+  mode?: ModeSetting
   colors?: SettingsColors
   fileListWidth?: number
   conversationWidth?: number
@@ -22,6 +27,7 @@ export interface SettingsColors {
 
 // A PATCH body: same shape, but null removes a field.
 export interface SettingsPatch {
+  mode?: ModeSetting | null
   colors?: { [K in keyof SettingsColors]?: SettingsColors[K] | null } | null
   fileListWidth?: number | null
   conversationWidth?: number | null
@@ -38,6 +44,9 @@ const isHexColor: Validator = (value) =>
   typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 const isIntensity: Validator = (value) =>
   typeof value === 'number' && value >= 0 && value <= 1
+function isMode(value: unknown): value is ModeSetting {
+  return (MODES as readonly unknown[]).includes(value)
+}
 function isWidth(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
@@ -73,6 +82,7 @@ export async function readSettings(file: string): Promise<Settings> {
   if (!isRecord(raw)) return {}
 
   const settings: Settings = {}
+  if (isMode(raw.mode)) settings.mode = raw.mode
   if (isRecord(raw.colors)) {
     const colors: Record<string, unknown> = {}
     for (const [key, isValid] of Object.entries(COLOR_FIELDS)) {
@@ -96,11 +106,15 @@ export function parseSettingsPatch(raw: unknown): SettingsPatch {
   if (!isRecord(raw)) throw new SettingsError('settings must be an object')
   for (const key of Object.keys(raw)) {
     if (
+      key !== 'mode' &&
       key !== 'colors' &&
       !(WIDTH_FIELDS as readonly string[]).includes(key)
     ) {
       throw new SettingsError(`unknown setting: ${key}`)
     }
+  }
+  if (raw.mode !== undefined && raw.mode !== null && !isMode(raw.mode)) {
+    throw new SettingsError('invalid value for mode')
   }
   if (raw.colors !== undefined && raw.colors !== null) {
     if (!isRecord(raw.colors))
@@ -129,6 +143,9 @@ export function mergeSettings(
   patch: SettingsPatch,
 ): Settings {
   const next: Settings = { ...current }
+
+  if (patch.mode === null) delete next.mode
+  else if (patch.mode !== undefined) next.mode = patch.mode
 
   if (patch.colors === null) {
     delete next.colors

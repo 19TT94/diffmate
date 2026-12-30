@@ -10,7 +10,7 @@ import { EditorView } from '@codemirror/view'
 
 // Utils
 import { languageExtensionFromPath } from '../lib/cmLanguage'
-import { cmHighlightTheme } from '../lib/cmTheme'
+import { cmHighlightTheme, HIGHLIGHT_EDITOR_FG } from '../lib/cmTheme'
 
 // Fence names that aren't file extensions; anything else is tried as one.
 const FENCE_EXTENSIONS: Record<string, string> = {
@@ -174,4 +174,7 @@ const CodeHost = styled.div`
   margin: ${({ theme }) => theme.spacing[2]} 0;
   border-radius: ${({ theme }) => theme.radii.sm};
   overflow: hidden;
+  /* As in CodeEditor: the same in every mode. */
+  color: ${HIGHLIGHT_EDITOR_FG};
+  color-scheme: light;
 `

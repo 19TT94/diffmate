@@ -122,10 +122,11 @@ async function handleRequest(
   const { pathname } = url
   const method = req.method ?? 'GET'
 
-  // Only /api/* (diff content, approve/reject/comment writes) needs the
-  // token: the static shell carries no user data and a plain <script src>
-  // tag can't append a query string, so gating it too would break loading.
-  if (pathname.startsWith('/api/') && url.searchParams.get('token') !== token) {
+  // /api/* (diff content, approve/reject/comment writes) needs the token.
+  // Static files don't, since a plain <script src> tag can't append a query
+  // string; the saved settings are only added to the page when it has one.
+  const hasToken = url.searchParams.get('token') === token
+  if (pathname.startsWith('/api/') && !hasToken) {
     sendJson(res, 403, { error: 'forbidden' })
     return
   }
@@ -245,7 +246,7 @@ async function handleRequest(
     }
 
     if (method === 'GET' && !pathname.startsWith('/api/')) {
-      await serveStatic(pathname, uiDir, res)
+      await serveStatic(pathname, uiDir, hasToken ? settingsPath : null, res)
       return
     }
 
@@ -321,9 +322,30 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(payload)
 }
 
+// Writes the saved settings into the page, so the UI's first render already
+// has them and the blank page before it matches the mode.
+async function injectSettings(
+  html: string,
+  settingsPath: string,
+): Promise<string> {
+  const settings = await readSettings(settingsPath)
+  const scheme =
+    settings.mode === 'light' || settings.mode === 'dark'
+      ? settings.mode
+      : 'light dark'
+  // Escaped so no value can close the script element.
+  const json = JSON.stringify(settings).replace(/</g, '\\u003c')
+  const tags =
+    `<meta name="color-scheme" content="${scheme}">` +
+    `<script>window.__DIFFMATE_SETTINGS__=${json}</script>`
+  return html.replace('</head>', () => `${tags}</head>`)
+}
+
 async function serveStatic(
   pathname: string,
   uiDir: string,
+  // null serves the page without the saved settings.
+  settingsPath: string | null,
   res: ServerResponse,
 ): Promise<void> {
   const relPath = pathname === '/' ? '/index.html' : pathname
@@ -337,10 +359,16 @@ async function serveStatic(
   }
 
   try {
-    const body = await readFile(resolved)
+    const file = await readFile(resolved)
+    const body =
+      relative === 'index.html' && settingsPath !== null
+        ? await injectSettings(file.toString('utf8'), settingsPath)
+        : file
     const contentType = CONTENT_TYPES[path.extname(resolved)]
     res.writeHead(200, {
       'Content-Type': contentType ?? 'application/octet-stream',
+      // A page restored from cache would carry old settings.
+      ...(relative === 'index.html' && { 'Cache-Control': 'no-store' }),
     })
     res.end(body)
   } catch {

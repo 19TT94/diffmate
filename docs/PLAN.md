@@ -260,13 +260,15 @@ up by the browser's open `GET /api/events` SSE connection. A
 `GET /api/session` endpoint reports `mode: 'cli' | 'mcp'` so the UI can
 show/hide the "ask the agent" box without a separate build.
 
-Display settings (agent card and primary colors, diff tint intensity, file
-list and conversation drawer widths) persist across reviews in `~/.config/diffmate/settings.json`
+Display settings (light/dark/system mode, agent card and primary colors, diff
+tint intensity, file list and conversation drawer widths) persist across reviews in `~/.config/diffmate/settings.json`
 (`$XDG_CONFIG_HOME/diffmate/` when set), served by every review server as
 `GET /api/settings` and `PATCH /api/settings` (fields merge, `null` removes
 one, invalid values are a 400). The browser's own storage can't do this:
 each review serves on a new port, which is a new origin. This file is the
-only thing a review writes, and it lives outside the repo.
+only thing a review writes, and it lives outside the repo. The server also
+writes the saved settings into `index.html` when the request has the session
+token, so the first render doesn't flash the wrong mode.
 
 Installation (`diffmate install [--client claude|cursor]`, both by default;
 see #46):

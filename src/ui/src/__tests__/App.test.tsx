@@ -348,3 +348,41 @@ describe('App branch review', () => {
     expect(api.setHunkStatus).toHaveBeenCalledWith('a.ts@@1', 'approved')
   })
 })
+
+describe('App dark mode', () => {
+  it('The explanation and summary cards stay light in dark mode', async () => {
+    vi.mocked(api.fetchSettings).mockResolvedValue({ mode: 'dark' })
+    const session = fixtureSession({
+      title: 'Rework',
+      summary: 'Renamed `load`.',
+    })
+    session.files[0]!.hunks[0]!.summary = 'Keeps `same` as it was.'
+    await renderApp(session)
+
+    const styles = (element: Element) => getComputedStyle(element)
+    // The nearest text color set on the element or an ancestor.
+    const textColor = (element: Element): string =>
+      styles(element).color || textColor(element.parentElement!)
+    // The review around the cards is dark.
+    expect(
+      styles(screen.getByRole('navigation', { name: 'Changed files' }))
+        .backgroundColor,
+    ).toBe('rgb(13, 17, 23)')
+
+    for (const [name, word] of [
+      ['agent Rework', 'load'],
+      ['agent Explanation', 'same'],
+    ] as const) {
+      const card = screen.getByRole('region', { name })
+      const code = within(card).getByText(word, { selector: 'code' })
+      const body = code.closest('[id]')!
+      expect(styles(card).backgroundColor).toBe('rgb(255, 255, 255)')
+      expect(styles(card).getPropertyValue('color-scheme')).toBe('light')
+      expect(styles(body).backgroundColor).toBe('rgb(246, 248, 250)')
+      expect(styles(code).backgroundColor).toBe('rgb(246, 248, 250)')
+      expect(textColor(code.parentElement!)).toBe('rgb(31, 35, 40)')
+      // Text that sets no color of its own, like the body around the prose.
+      expect(textColor(body)).toBe('rgb(31, 35, 40)')
+    }
+  })
+})

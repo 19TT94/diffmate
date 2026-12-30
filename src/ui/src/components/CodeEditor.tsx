@@ -18,7 +18,11 @@ import {
 } from '@codemirror/view'
 
 // Utils
-import { cmDiffTintTheme, cmHighlightTheme } from '../lib/cmTheme'
+import {
+  cmDiffTintTheme,
+  cmHighlightTheme,
+  HIGHLIGHT_EDITOR_FG,
+} from '../lib/cmTheme'
 import { languageExtensionFromPath } from '../lib/cmLanguage'
 import {
   reviewSpanField,
@@ -182,4 +186,8 @@ const Host = styled.div`
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* Code panes look the same in every mode, so they don't inherit the page's
+     text color or color scheme; unhighlighted text takes the pane's own. */
+  color: ${HIGHLIGHT_EDITOR_FG};
+  color-scheme: light;
 `
