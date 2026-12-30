@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { Ref } from 'react'
+import type { KeyboardEvent, Ref } from 'react'
 import styled, { useTheme } from 'styled-components'
 
 // Hooks
 import { useSettings } from '../hooks/useSettings'
 
 // Utils
+import { contrastRatio, isHexColor } from '../lib/color'
 import { HIGHLIGHT_EDITOR_BG } from '../lib/cmTheme'
 import { DEFAULT_DIFF_INTENSITY } from '../lib/settingsTheme'
 
@@ -27,6 +28,10 @@ const MODES: { value: ModeSetting; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ]
+// The agent color is mostly a fill, on white cards in every mode, so it needs
+// less contrast than the primary color, which is link text.
+const MIN_AGENT_CONTRAST = 3
+const MIN_PRIMARY_CONTRAST = 4.5
 // cardLooks is keyed by CardLookId, so its keys are exactly those.
 const CARD_LOOKS = Object.keys(cardLooks) as CardLookId[]
 
@@ -40,6 +45,9 @@ export function SettingsMenu() {
   const cogRef = useRef<HTMLButtonElement>(null)
   const firstControlRef = useRef<HTMLInputElement>(null)
   const dialogId = useId()
+  // Tells the color fields to drop anything typed, even when a reset leaves
+  // their color as it was.
+  const [resets, setResets] = useState(0)
   const fieldId = useId()
   const { colors } = useTheme()
   const { settings, previewSettings, updateSettings } = useSettings()
@@ -48,14 +56,24 @@ export function SettingsMenu() {
     if (!open) return
     firstControlRef.current?.focus()
 
-    function handleKeyDown(event: KeyboardEvent): void {
+    function handleKeyDown(event: globalThis.KeyboardEvent): void {
       if (event.key !== 'Escape') return
       setOpen(false)
       cogRef.current?.focus()
     }
     function handleMouseDown(event: MouseEvent): void {
       // A mousedown target is always a DOM node.
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false)
+      if (wrapRef.current?.contains(event.target as Node)) return
+      // Leave the focused control first so it saves: not every browser
+      // reports a change for a field removed with the menu.
+      const focused = document.activeElement
+      if (
+        focused instanceof HTMLElement &&
+        wrapRef.current?.contains(focused)
+      ) {
+        focused.blur()
+      }
+      setOpen(false)
     }
     document.addEventListener('keydown', handleKeyDown)
     document.addEventListener('mousedown', handleMouseDown)
@@ -97,29 +115,32 @@ export function SettingsMenu() {
         <Popover id={dialogId} role="dialog" aria-label="Display settings">
           <Heading>Display</Heading>
 
-          <Field>
-            <label htmlFor={`${fieldId}-agent`}>Agent card</label>
-            <CommitInput
-              ref={firstControlRef}
-              id={`${fieldId}-agent`}
-              type="color"
-              value={colors.agent}
-              onPreview={(value) => previewSettings(colorPatch('agent', value))}
-              onCommit={(value) => updateSettings(colorPatch('agent', value))}
-            />
-          </Field>
-          <Field>
-            <label htmlFor={`${fieldId}-primary`}>Primary</label>
-            <CommitInput
-              id={`${fieldId}-primary`}
-              type="color"
-              value={colors.primary}
-              onPreview={(value) =>
-                previewSettings(colorPatch('primary', value))
-              }
-              onCommit={(value) => updateSettings(colorPatch('primary', value))}
-            />
-          </Field>
+          <ColorField
+            ref={firstControlRef}
+            label="Agent card"
+            color={colors.agent}
+            resets={resets}
+            warning={
+              contrastRatio(colors.agent, '#ffffff') < MIN_AGENT_CONTRAST
+                ? 'This color is hard to see on white.'
+                : undefined
+            }
+            onPreview={(value) => previewSettings(colorPatch('agent', value))}
+            onCommit={(value) => updateSettings(colorPatch('agent', value))}
+          />
+          <ColorField
+            label="Primary"
+            color={colors.primary}
+            resets={resets}
+            warning={
+              contrastRatio(colors.primary, colors.tertiary) <
+              MIN_PRIMARY_CONTRAST
+                ? 'Hard to see as link text in this mode.'
+                : undefined
+            }
+            onPreview={(value) => previewSettings(colorPatch('primary', value))}
+            onCommit={(value) => updateSettings(colorPatch('primary', value))}
+          />
 
           <Field>
             <label htmlFor={`${fieldId}-add`}>
@@ -202,7 +223,10 @@ export function SettingsMenu() {
             <Note>Saved for every review on this computer.</Note>
             <ResetButton
               type="button"
-              onClick={() => updateSettings({ colors: null })}
+              onClick={() => {
+                setResets((count) => count + 1)
+                updateSettings({ colors: null })
+              }}
             >
               Reset colors
             </ResetButton>
@@ -213,16 +237,120 @@ export function SettingsMenu() {
   )
 }
 
+interface ColorFieldProps {
+  ref?: Ref<HTMLInputElement>
+  label: string
+  // The color in effect, which the hex field shows unless it's being typed in.
+  color: string
+  resets: number
+  // Shown under the field; the color is still used and saved.
+  warning?: string
+  onPreview: (color: string) => void
+  onCommit: (color: string) => void
+}
+
+// A color swatch with a hex field for typing the same color.
+function ColorField({
+  ref,
+  label,
+  color,
+  resets,
+  warning,
+  onPreview,
+  onCommit,
+}: ColorFieldProps) {
+  const id = useId()
+  const messageId = `${id}-message`
+  const [draft, setDraft] = useState<string | null>(null)
+  const [invalid, setInvalid] = useState(false)
+  // What was typed and not yet saved. Only that value may be saved: Enter and
+  // the native `change` can both report one edit, and after a swatch pick or a
+  // reset the field holds a color nobody typed.
+  const typed = useRef<string | null>(null)
+  // A color picked elsewhere, or a reset, replaces whatever was half typed.
+  const source = `${color}|${resets}`
+  const [shownSource, setShownSource] = useState(source)
+  if (source !== shownSource) {
+    setShownSource(source)
+    setDraft(null)
+    setInvalid(false)
+  }
+
+  function commitHex(value: string): void {
+    if (value !== typed.current) return
+    if (!isHexColor(value)) {
+      setInvalid(true)
+      return
+    }
+    typed.current = null
+    setDraft(null)
+    onCommit(value.toLowerCase())
+  }
+
+  const message = invalid
+    ? 'Enter a color as #rrggbb, such as #1a2b3c.'
+    : warning
+
+  return (
+    <div>
+      <Field>
+        <label htmlFor={id}>{label}</label>
+        <ColorControls>
+          <HexInput
+            ref={ref}
+            aria-label={`${label} hex`}
+            aria-invalid={invalid}
+            aria-describedby={message ? messageId : undefined}
+            type="text"
+            spellCheck={false}
+            value={draft ?? color}
+            onPreview={(value) => {
+              typed.current = value
+              setDraft(value)
+              setInvalid(false)
+            }}
+            onCommit={commitHex}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitHex(event.currentTarget.value)
+              // Escape cancels: the `change` some browsers report as the
+              // menu removes the field must not save.
+              if (event.key === 'Escape') typed.current = null
+            }}
+          />
+          <CommitInput
+            id={id}
+            aria-describedby={warning && !invalid ? messageId : undefined}
+            type="color"
+            value={color}
+            onPreview={onPreview}
+            onCommit={onCommit}
+          />
+        </ColorControls>
+      </Field>
+      {/* Always there: text arriving must not move the controls below, and
+          screen readers only announce changes to a region they already know. */}
+      <Message id={messageId} role="status" $error={invalid}>
+        {message}
+      </Message>
+    </div>
+  )
+}
+
 interface CommitInputProps {
   ref?: Ref<HTMLInputElement>
-  id: string
+  id?: string
   'aria-label'?: string
-  type: 'color' | 'range'
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
+  className?: string
+  spellCheck?: boolean
+  type: 'color' | 'range' | 'text'
   value: string
   min?: number
   max?: number
   onPreview: (value: string) => void
   onCommit: (value: string) => void
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
 }
 
 // React's onChange fires on every `input` event; the native `change` event
@@ -400,6 +528,45 @@ const Field = styled.div`
       outline-offset: 1px;
     }
   }
+`
+
+const ColorControls = styled.span`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+`
+
+const HexInput = styled(CommitInput)`
+  width: 5.5rem;
+  padding: 2px ${({ theme }) => theme.spacing[1]};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.tertiary};
+  color: ${({ theme }) => theme.colors.secondary};
+  font-family: ${({ theme }) => theme.fonts.mono};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+
+  &[aria-invalid='true'] {
+    border-color: ${({ theme }) => theme.colors.danger};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.primary};
+    outline-offset: 1px;
+  }
+`
+
+// One line, reserved even when empty. Theme text colors only, never the color
+// being warned about.
+const Message = styled.p<{ $error: boolean }>`
+  height: 1rem;
+  margin: ${({ theme }) => theme.spacing[1]}
+    0 -${({ theme }) => theme.spacing[2]};
+  font-size: ${({ theme }) => theme.fontSizes.xs};
+  line-height: 1rem;
+  white-space: nowrap;
+  color: ${({ $error, theme }) =>
+    $error ? theme.colors.danger : theme.colors.secondary};
 `
 
 const SliderRow = styled.span`

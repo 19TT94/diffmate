@@ -2,6 +2,10 @@ const WHITE = '#ffffff'
 // Matches the theme's text color (secondary).
 const NEAR_BLACK = '#1f2328'
 
+export function isHexColor(value: string): boolean {
+  return /^#[0-9a-f]{6}$/i.test(value)
+}
+
 function channels(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16)
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
