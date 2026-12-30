@@ -24,6 +24,8 @@ interface TopBarProps {
   reviewComplete: boolean
   onSubmit: () => void
   conversation: ConversationToggle | null
+  // Agent-led reviews: show the routine hunks the agent left out.
+  routine: { count: number; showAll: boolean; onToggle: () => void } | null
 }
 
 export function TopBar({
@@ -32,6 +34,7 @@ export function TopBar({
   reviewComplete,
   onSubmit,
   conversation,
+  routine,
 }: TopBarProps) {
   const approved = hunks.filter(
     (entry) => entry.hunk.status === 'approved',
@@ -59,6 +62,17 @@ export function TopBar({
         <Count $tone="accent">{pending} pending</Count>
         {commented > 0 && <Count>{commented} commented</Count>}
       </Counts>
+      {routine && (
+        <Button
+          variant="secondary"
+          aria-pressed={routine.showAll}
+          onClick={routine.onToggle}
+        >
+          {routine.showAll
+            ? 'Back to key changes'
+            : `Review everything (+${routine.count})`}
+        </Button>
+      )}
       <Button variant="primary" disabled={reviewComplete} onClick={onSubmit}>
         Submit review (⌘↵)
       </Button>

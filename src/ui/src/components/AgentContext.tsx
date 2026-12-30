@@ -40,5 +40,8 @@ export function AgentContext({ mode, title, summary }: AgentContextProps) {
 // Sits at the top of the diff column, above the hunk.
 const Wrap = styled.div`
   flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 30vh;
   margin-bottom: ${({ theme }) => theme.spacing[3]};
 `

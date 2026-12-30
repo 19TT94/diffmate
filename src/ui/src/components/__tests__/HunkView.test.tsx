@@ -40,7 +40,6 @@ function renderHunkView(
       isFocused={false}
       onFocus={() => {}}
       onSetStatus={() => {}}
-      onFileChange={() => {}}
       fileContent={null}
       fileContentError={null}
       fileContentLoading={false}
@@ -114,25 +113,6 @@ describe('HunkView', () => {
     }
   })
 
-  it('titles the File panel with the path only in the larger view', async () => {
-    const user = userEvent.setup()
-    renderHunkView({ filePath: 'src/pages/Page.js' })
-
-    const file = () => screen.getByRole('region', { name: 'File' })
-    expect(file()).toBeTruthy()
-
-    await user.click(
-      screen.getByRole('button', { name: 'Open file in a larger view' }),
-    )
-    const dialog = screen.getByRole('dialog', { name: 'src/pages/Page.js' })
-    expect(dialog).toBeTruthy()
-
-    await user.click(
-      screen.getByRole('button', { name: 'Close larger file view' }),
-    )
-    expect(file()).toBeTruthy()
-  })
-
   it('renders the diff panel with removed rows on the old side and added rows on the new', async () => {
     renderHunkView({
       hunk: fixtureHunk({
@@ -171,14 +151,27 @@ describe('HunkView', () => {
     expect(document.querySelector('.cm-diff-gutter-del')).not.toBeNull()
   })
 
-  it('passes fileContent through to the whole-file editor', async () => {
+  it('offers the whole file, read-only, from the diff in its larger view', async () => {
+    const user = userEvent.setup()
     renderHunkView({ fileContent: 'one\ntwo\nthree' })
 
+    expect(screen.queryByRole('region', { name: 'File' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View full file' })).toBeNull()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open diff in a larger view' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'View full file' }))
+
+    const editor = await screen.findByTestId('cm-editable')
     await waitFor(() => {
-      expect(document.querySelector('.cm-content')).not.toBeNull()
+      expect(editor.querySelector('.cm-content')).toHaveAttribute(
+        'contenteditable',
+        'false',
+      )
     })
-    expect(document.body.textContent).toContain('one')
-    expect(document.body.textContent).toContain('three')
+    expect(editor.textContent).toContain('one')
+    expect(editor.textContent).toContain('three')
   })
 
   it('renders the hunk summary as the Explanation when present', () => {
@@ -219,7 +212,6 @@ describe('HunkView', () => {
         isFocused={false}
         onFocus={() => {}}
         onSetStatus={() => {}}
-        onFileChange={() => {}}
         fileContent={null}
         fileContentError={null}
         fileContentLoading={false}
@@ -246,37 +238,12 @@ describe('HunkView', () => {
     expect(document.body.textContent).not.toContain('Summary')
   })
 
-  it('reports whole-file document changes', async () => {
-    const user = userEvent.setup()
-    const onFileChange = vi.fn()
-    renderHunkView({ fileContent: 'one', onFileChange })
-
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-testid="cm-editable"]'),
-      ).not.toBeNull()
-    })
-
-    const host = document.querySelector(
-      '[data-testid="cm-editable"]',
-    ) as HTMLElement
-    await user.click(host.querySelector('.cm-content')!)
-    await user.keyboard('x')
-    await waitFor(() => {
-      expect(onFileChange).toHaveBeenCalled()
-    })
-    expect(onFileChange).toHaveBeenCalledWith(expect.stringContaining('x'))
-  })
-
-  it('keeps the toolbar outside the separately bordered diff and file panels', () => {
+  it('keeps the toolbar outside the bordered diff panel', () => {
     renderHunkView()
 
     const toolbar = document.querySelector('[role="toolbar"]')!
     const diff = screen.getByRole('region', { name: 'Diff' })
-    const file = screen.getByRole('region', { name: 'File' })
     expect(diff.contains(toolbar)).toBe(false)
-    expect(file.contains(diff)).toBe(false)
-    expect(diff.contains(file)).toBe(false)
   })
 
   it('puts the side-by-side/inline toggle in the diff panel', () => {
@@ -327,16 +294,12 @@ describe('HunkView', () => {
     expect(onLayoutChange).toHaveBeenNthCalledWith(2, 'inline')
   })
 
-  it('gives the diff and file panels their own collapse and larger-view buttons', () => {
+  it('gives the diff panel its own collapse and larger-view buttons', () => {
     renderHunkView()
 
-    for (const name of ['diff', 'file']) {
-      expect(
-        screen.getByRole('button', { name: `Collapse ${name}` }),
-      ).toBeTruthy()
-      expect(
-        screen.getByRole('button', { name: `Open ${name} in a larger view` }),
-      ).toBeTruthy()
-    }
+    expect(screen.getByRole('button', { name: 'Collapse diff' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Open diff in a larger view' }),
+    ).toBeTruthy()
   })
 })

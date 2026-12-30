@@ -28,6 +28,8 @@ function toReviewFile(file: ParsedFile): ReviewFile {
     hunks: file.hunks.map((hunk): ReviewHunk => ({
       ...hunk,
       status: 'pending',
+      tier: 'key',
+      commentary: null,
       // Filled from the agent's hunkSummaries, if any, after construction.
       summary: null,
       comment: null,
@@ -54,6 +56,13 @@ export interface HunkSummaryInput {
   path: string
   hunk: number
   summary?: string
+  // Structured commentary; any subset may be given.
+  what?: string
+  context?: string
+  why?: string
+  tests?: string
+  // Listed, but not worth a reviewer's time (default: a listed hunk is key).
+  routine?: boolean
 }
 
 export class ReviewSession {
@@ -103,6 +112,7 @@ export class ReviewSession {
     // change, so files go in the order they're first matched; the rest
     // follow in git order. Hunks within a file keep git order.
     const walkthrough = new Set<ReviewFile>()
+    const listed = new Set<ReviewHunk>()
     for (const input of agent.hunkSummaries ?? []) {
       const file = reviewFiles.find(
         (candidate) => candidate.path === input.path,
@@ -110,9 +120,35 @@ export class ReviewSession {
       const hunk = file?.hunks[input.hunk - 1]
       if (file && hunk) {
         if (input.summary !== undefined) hunk.summary = input.summary
+        const { what, context, why, tests } = input
+        if (what || context || why || tests) {
+          hunk.commentary = {
+            what: what ?? null,
+            context: context ?? null,
+            why: why ?? null,
+            tests: tests ?? null,
+          }
+        }
+        listed.add(hunk)
+        if (input.routine) hunk.tier = 'routine'
         walkthrough.add(file)
       } else {
         this.unmatchedSummaries.push(input)
+      }
+    }
+    // Once the agent has picked key hunks, the ones it left out are routine.
+    // If it picked none (every entry routine), nothing would be left to
+    // review, so the tiers don't apply.
+    const hasKey = [...listed].some((hunk) => hunk.tier === 'key')
+    if (hasKey) {
+      for (const file of reviewFiles) {
+        for (const hunk of file.hunks) {
+          if (!listed.has(hunk)) hunk.tier = 'routine'
+        }
+      }
+    } else {
+      for (const file of reviewFiles) {
+        for (const hunk of file.hunks) hunk.tier = 'key'
       }
     }
     this.files = [

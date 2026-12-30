@@ -43,6 +43,15 @@ export interface FileNote {
   notes: string
 }
 
+// A routine hunk (one the agent left out of its walkthrough) that the
+// reviewer never decided on or commented on. It was not looked at, which is
+// not the same as approved.
+export interface UnreviewedHunk {
+  hunkId: string
+  filePath: string
+  hunkHeader: string
+}
+
 export interface Report {
   counts: Counts
   // Phase-1 rules partition hunks into these three sections. Approved
@@ -53,12 +62,14 @@ export interface Report {
   comments: ReviewEntry[]
   // Files carrying reviewer edits outside any reviewed hunk.
   fileNotes: FileNote[]
+  unreviewedRoutine: UnreviewedHunk[]
 }
 
 export function buildReport(session: ReviewSession): Report {
   const approvedWithNotes: ReviewEntry[] = []
   const rejected: ReviewEntry[] = []
   const comments: ReviewEntry[] = []
+  const unreviewedRoutine: UnreviewedHunk[] = []
 
   let approved = 0
   let rejectedCount = 0
@@ -73,6 +84,17 @@ export function buildReport(session: ReviewSession): Report {
       if (hunk.comment !== null) commented++
 
       const hasFeedback = hunk.comment !== null || hunk.editedContent !== null
+      if (
+        hunk.tier === 'routine' &&
+        hunk.status === 'pending' &&
+        !hasFeedback
+      ) {
+        unreviewedRoutine.push({
+          hunkId: hunk.id,
+          filePath: file.path,
+          hunkHeader: hunk.header,
+        })
+      }
       if (hunk.status === 'approved' && !hasFeedback) continue
 
       const entry = toEntry(file.path, hunk)
@@ -99,6 +121,7 @@ export function buildReport(session: ReviewSession): Report {
     rejected,
     comments,
     fileNotes,
+    unreviewedRoutine,
   }
 }
 
@@ -195,6 +218,11 @@ export function renderMarkdown(
     `- **Commented:** ${report.counts.commented}`,
     `- **Pending:** ${report.counts.pending}`,
   ]
+  if (report.unreviewedRoutine.length > 0) {
+    parts.push(
+      `- **Not reviewed (routine):** ${report.unreviewedRoutine.length}`,
+    )
+  }
 
   renderSection(parts, 'Approved (with notes)', report.approvedWithNotes)
   renderSection(parts, 'Rejected', report.rejected)
@@ -204,6 +232,20 @@ export function renderMarkdown(
     parts.push('', '## Additional file edits (outside reviewed hunks)', '')
     for (const note of report.fileNotes) {
       parts.push(`### ${note.filePath}`, '', '```diff', note.notes, '```', '')
+    }
+  }
+
+  if (report.unreviewedRoutine.length > 0) {
+    parts.push(
+      '',
+      '## Not reviewed (routine)',
+      '',
+      'You left these out of your walkthrough and the reviewer did not open ' +
+        'them. Treat them as unreviewed, never as approved.',
+      '',
+    )
+    for (const hunk of report.unreviewedRoutine) {
+      parts.push(`- ${hunk.filePath} \`${hunk.hunkHeader}\``)
     }
   }
 

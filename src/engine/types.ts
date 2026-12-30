@@ -45,7 +45,22 @@ export interface Question {
 
 // Review state attaches to the hunk, not the file, so a file with mixed
 // approved/rejected hunks is representable without a separate diffing pass.
+// The agent's structured walkthrough notes for a hunk: what it does, what to
+// know from elsewhere, why it's done this way, and what tests cover it.
+export interface Commentary {
+  what: string | null
+  context: string | null
+  why: string | null
+  tests: string | null
+}
+
+// 'key' hunks are the agent's walkthrough steps; 'routine' ones (renames,
+// imports, mechanical edits) are hidden unless the reviewer shows all.
+export type HunkTier = 'key' | 'routine'
+
 export interface ReviewHunk extends Hunk {
+  tier: HunkTier
+  commentary: Commentary | null
   status: HunkStatus
   // Agent-authored rationale for this hunk: relevant context and the
   // decision that led to the change. Distinct from `comment`, which is
