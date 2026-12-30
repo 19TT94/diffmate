@@ -79,11 +79,18 @@ export interface DiffScope {
   worktree?: string | null
 }
 
+// One stop in the walkthrough: a single hunk, or the hunks of one group.
+export interface ReviewStep {
+  hunkIds: string[]
+}
+
 export interface ReviewSessionSummary {
   id: string
   mode: SessionMode
   scope: DiffScope
   files: ReviewFile[]
+  // In walkthrough order. Absent (older servers) means one step per hunk.
+  steps?: ReviewStep[]
   // Agent framing of the review, supplied by MCP's start_review: what the
   // change is and why. Both null for CLI sessions.
   title: string | null

@@ -64,6 +64,7 @@ describe('HunkStepper', () => {
       <HunkStepper
         file={fixtureFile({ path: 'src/a.txt' })}
         hunk={fixtureHunk()}
+        position={{ index: 0, total: 1 }}
         onPrev={null}
         onNext={null}
         onSetStatus={() => {}}
@@ -81,6 +82,7 @@ describe('HunkStepper', () => {
       <HunkStepper
         file={fixtureFile()}
         hunk={fixtureHunk()}
+        position={{ index: 0, total: 1 }}
         onPrev={() => {}}
         onNext={() => {}}
         onSetStatus={() => {}}
@@ -99,13 +101,12 @@ describe('HunkStepper', () => {
     )
   })
 
-  it("shows the hunk's position within its file between Prev and Next", () => {
-    const h1 = fixtureHunk({ id: 'h1' })
-    const h2 = fixtureHunk({ id: 'h2' })
+  it("shows the step's position in the walkthrough between Prev and Next", () => {
     renderWithTheme(
       <HunkStepper
-        file={fixtureFile({ hunks: [h1, h2] })}
-        hunk={h2}
+        file={fixtureFile()}
+        hunk={fixtureHunk()}
+        position={{ index: 1, total: 3 }}
         onPrev={() => {}}
         onNext={null}
         onSetStatus={() => {}}
@@ -116,7 +117,7 @@ describe('HunkStepper', () => {
     )
 
     const position = findLabeled('Previous hunk').nextElementSibling
-    expect(position?.textContent).toBe('2 of 2')
+    expect(position?.textContent).toBe('Step 2 of 3')
     expect(position?.nextElementSibling).toBe(findLabeled('Next hunk'))
   })
 
@@ -127,6 +128,7 @@ describe('HunkStepper', () => {
       <HunkStepper
         file={fixtureFile()}
         hunk={fixtureHunk({ id: 'h1' })}
+        position={{ index: 0, total: 1 }}
         onPrev={null}
         onNext={null}
         onSetStatus={onSetStatus}
@@ -149,6 +151,7 @@ describe('HunkStepper', () => {
       <HunkStepper
         file={fixtureFile()}
         hunk={fixtureHunk()}
+        position={{ index: 0, total: 1 }}
         onPrev={onPrev}
         onNext={onNext}
         onSetStatus={() => {}}
@@ -170,6 +173,7 @@ describe('HunkStepper', () => {
       <HunkStepper
         file={fixtureFile()}
         hunk={fixtureHunk()}
+        position={{ index: 0, total: 1 }}
         onPrev={null}
         onNext={null}
         onSetStatus={() => {}}

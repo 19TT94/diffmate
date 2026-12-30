@@ -305,7 +305,8 @@ export function isHunkSummary(value: unknown): value is HunkSummaryInput {
     OPTIONAL_TEXT_FIELDS.every(
       (field) => entry[field] === undefined || typeof entry[field] === 'string',
     ) &&
-    (entry.routine === undefined || typeof entry.routine === 'boolean')
+    (entry.routine === undefined || typeof entry.routine === 'boolean') &&
+    (entry.group === undefined || typeof entry.group === 'string')
   )
 }
 

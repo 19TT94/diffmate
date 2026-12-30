@@ -60,6 +60,8 @@ export type HunkTier = 'key' | 'routine'
 
 export interface ReviewHunk extends Hunk {
   tier: HunkTier
+  // Hunks the agent gave the same group are reviewed as one step.
+  groupId: string | null
   commentary: Commentary | null
   status: HunkStatus
   // Agent-authored rationale for this hunk: relevant context and the
@@ -73,6 +75,11 @@ export interface ReviewHunk extends Hunk {
   // feedback for the agent to read and apply itself — never written to
   // disk, same as `comment`.
   editedContent: string | null
+}
+
+// One stop in the walkthrough: a single hunk, or the hunks of one group.
+export interface ReviewStep {
+  hunkIds: string[]
 }
 
 export interface ReviewFile {

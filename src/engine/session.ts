@@ -11,6 +11,7 @@ import type {
   Question,
   ReviewFile,
   ReviewHunk,
+  ReviewStep,
   SessionMode,
 } from './types.js'
 
@@ -29,6 +30,7 @@ function toReviewFile(file: ParsedFile): ReviewFile {
       ...hunk,
       status: 'pending',
       tier: 'key',
+      groupId: null,
       commentary: null,
       // Filled from the agent's hunkSummaries, if any, after construction.
       summary: null,
@@ -63,6 +65,8 @@ export interface HunkSummaryInput {
   tests?: string
   // Listed, but not worth a reviewer's time (default: a listed hunk is key).
   routine?: boolean
+  // Entries sharing a group are reviewed as one step; '' means none.
+  group?: string
 }
 
 export class ReviewSession {
@@ -70,6 +74,8 @@ export class ReviewSession {
   readonly mode: SessionMode
   readonly scope: DiffScope
   readonly files: ReviewFile[]
+  // The walkthrough, in order; every hunk is in exactly one step.
+  readonly steps: ReviewStep[]
   readonly title: string | null
   readonly summary: string | null
   // Generic pub/sub, not a single resolve-once promise: phase 1's CLI waits
@@ -113,6 +119,8 @@ export class ReviewSession {
     // follow in git order. Hunks within a file keep git order.
     const walkthrough = new Set<ReviewFile>()
     const listed = new Set<ReviewHunk>()
+    // Members of each group, in the order the agent listed them.
+    const groups = new Map<string, ReviewHunk[]>()
     for (const input of agent.hunkSummaries ?? []) {
       const file = reviewFiles.find(
         (candidate) => candidate.path === input.path,
@@ -129,8 +137,17 @@ export class ReviewSession {
             tests: tests ?? null,
           }
         }
+        // Only a hunk's first entry can put it in a group.
+        if (input.group && !listed.has(hunk)) {
+          hunk.groupId = input.group
+          const members = groups.get(input.group)
+          if (members) members.push(hunk)
+          else groups.set(input.group, [hunk])
+        }
         listed.add(hunk)
-        if (input.routine) hunk.tier = 'routine'
+        // Grouped hunks are part of a step, so they're never routine.
+        if (hunk.groupId !== null) hunk.tier = 'key'
+        else if (input.routine) hunk.tier = 'routine'
         walkthrough.add(file)
       } else {
         this.unmatchedSummaries.push(input)
@@ -155,6 +172,26 @@ export class ReviewSession {
       ...walkthrough,
       ...reviewFiles.filter((file) => !walkthrough.has(file)),
     ]
+
+    // Ungrouped hunks keep the walkthrough's order. Each group then goes after
+    // the last step the agent listed before it, so none of those follow it.
+    this.steps = this.files
+      .flatMap((file) => file.hunks)
+      .filter((hunk) => hunk.groupId === null)
+      .map((hunk) => ({ hunkIds: [hunk.id] }))
+    // A Set iterates in insertion order: the order the agent listed hunks in.
+    const position = new Map([...listed].map((hunk, i) => [hunk.id, i]))
+    const positionOf = (hunkId: string) => position.get(hunkId) ?? Infinity
+    // Groups were collected in the order of their first entries.
+    for (const members of groups.values()) {
+      const hunkIds = members.map((member) => member.id)
+      const start = positionOf(hunkIds[0]!)
+      let previous = -1
+      this.steps.forEach((step, index) => {
+        if (positionOf(step.hunkIds[0]!) < start) previous = index
+      })
+      this.steps.splice(previous + 1, 0, { hunkIds })
+    }
 
     this.hunksById = new Map()
     this.questionsById = new Map()
