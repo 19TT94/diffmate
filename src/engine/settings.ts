@@ -5,6 +5,8 @@ import path from 'node:path'
 
 const MODES = ['light', 'dark', 'system'] as const
 export type ModeSetting = (typeof MODES)[number]
+const CARD_LOOKS = ['light', 'dark', 'pop', 'blueprint', 'editorial'] as const
+export type CardLookSetting = (typeof CARD_LOOKS)[number]
 
 // User preferences for the review UI, kept outside any repo so they survive
 // across reviews (each review serves on a new port, so the browser's own
@@ -12,6 +14,8 @@ export type ModeSetting = (typeof MODES)[number]
 export interface Settings {
   // Absent means system.
   mode?: ModeSetting
+  // The agent cards' style; absent means light.
+  cardLook?: CardLookSetting
   colors?: SettingsColors
   fileListWidth?: number
   conversationWidth?: number
@@ -28,6 +32,7 @@ export interface SettingsColors {
 // A PATCH body: same shape, but null removes a field.
 export interface SettingsPatch {
   mode?: ModeSetting | null
+  cardLook?: CardLookSetting | null
   colors?: { [K in keyof SettingsColors]?: SettingsColors[K] | null } | null
   fileListWidth?: number | null
   conversationWidth?: number | null
@@ -46,6 +51,9 @@ const isIntensity: Validator = (value) =>
   typeof value === 'number' && value >= 0 && value <= 1
 function isMode(value: unknown): value is ModeSetting {
   return (MODES as readonly unknown[]).includes(value)
+}
+function isCardLook(value: unknown): value is CardLookSetting {
+  return (CARD_LOOKS as readonly unknown[]).includes(value)
 }
 function isWidth(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -83,6 +91,7 @@ export async function readSettings(file: string): Promise<Settings> {
 
   const settings: Settings = {}
   if (isMode(raw.mode)) settings.mode = raw.mode
+  if (isCardLook(raw.cardLook)) settings.cardLook = raw.cardLook
   if (isRecord(raw.colors)) {
     const colors: Record<string, unknown> = {}
     for (const [key, isValid] of Object.entries(COLOR_FIELDS)) {
@@ -107,6 +116,7 @@ export function parseSettingsPatch(raw: unknown): SettingsPatch {
   for (const key of Object.keys(raw)) {
     if (
       key !== 'mode' &&
+      key !== 'cardLook' &&
       key !== 'colors' &&
       !(WIDTH_FIELDS as readonly string[]).includes(key)
     ) {
@@ -115,6 +125,13 @@ export function parseSettingsPatch(raw: unknown): SettingsPatch {
   }
   if (raw.mode !== undefined && raw.mode !== null && !isMode(raw.mode)) {
     throw new SettingsError('invalid value for mode')
+  }
+  if (
+    raw.cardLook !== undefined &&
+    raw.cardLook !== null &&
+    !isCardLook(raw.cardLook)
+  ) {
+    throw new SettingsError('invalid value for cardLook')
   }
   if (raw.colors !== undefined && raw.colors !== null) {
     if (!isRecord(raw.colors))
@@ -146,6 +163,9 @@ export function mergeSettings(
 
   if (patch.mode === null) delete next.mode
   else if (patch.mode !== undefined) next.mode = patch.mode
+
+  if (patch.cardLook === null) delete next.cardLook
+  else if (patch.cardLook !== undefined) next.cardLook = patch.cardLook
 
   if (patch.colors === null) {
     delete next.colors

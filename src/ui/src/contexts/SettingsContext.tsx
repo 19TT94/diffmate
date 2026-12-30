@@ -19,6 +19,7 @@ import { mergeSettings } from '../lib/settings'
 import { applySettings } from '../lib/settingsTheme'
 
 // Styles
+import { applyCardLook } from '../styles/cardLooks'
 import { darkTheme, theme as lightTheme } from '../styles/theme'
 
 // Types
@@ -96,7 +97,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   )
 
   const agentCardTheme = useMemo(
-    () => applySettings(lightTheme, settings),
+    () =>
+      applyCardLook(
+        applySettings(lightTheme, settings),
+        settings.cardLook ?? 'light',
+      ),
     [settings],
   )
 

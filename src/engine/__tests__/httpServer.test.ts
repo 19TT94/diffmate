@@ -490,6 +490,35 @@ test('The server saves the chosen mode and rejects any other value', async () =>
   })
 })
 
+test('The server saves the chosen card look and rejects any other value', async () => {
+  await withSettingsServer(async (apiUrl, settingsPath) => {
+    const url = apiUrl('/api/settings')
+    const saved = async (): Promise<unknown> =>
+      JSON.parse(await readFile(settingsPath, 'utf8'))
+
+    for (const cardLook of ['light', 'dark', 'pop', 'blueprint', 'editorial']) {
+      const res = await patchSettings(url, { cardLook })
+      assert.equal(res.status, 200)
+      assert.deepEqual(await res.json(), { cardLook })
+      assert.deepEqual(await saved(), { cardLook })
+    }
+
+    for (const cardLook of ['neon', 'Pop', '', 1, true]) {
+      const res = await patchSettings(url, { cardLook })
+      assert.equal(res.status, 400, `accepted ${JSON.stringify(cardLook)}`)
+    }
+    assert.deepEqual(await saved(), { cardLook: 'editorial' })
+
+    await patchSettings(url, { cardLook: null })
+    assert.deepEqual(await saved(), {})
+
+    // A hand-edited file is read leniently: the bad value is dropped.
+    await writeFile(settingsPath, '{"cardLook":"neon","fileListWidth":300}')
+    const res = await fetch(url)
+    assert.deepEqual(await res.json(), { fileListWidth: 300 })
+  })
+})
+
 test('The page is served with the saved settings already in it', async () => {
   const uiDir = await mkdtemp(path.join(tmpdir(), 'diffmate-ui-'))
   await writeFile(

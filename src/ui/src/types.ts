@@ -109,9 +109,13 @@ export interface SettingsColors {
 
 export type ModeSetting = 'light' | 'dark' | 'system'
 
+export type CardLookId = 'light' | 'dark' | 'pop' | 'blueprint' | 'editorial'
+
 export interface Settings {
   // Absent means system.
   mode?: ModeSetting
+  // The agent cards' style; absent means light.
+  cardLook?: CardLookId
   colors?: SettingsColors
   fileListWidth?: number
   conversationWidth?: number
@@ -120,6 +124,7 @@ export interface Settings {
 // null removes a field, as with PATCH /api/settings.
 export interface SettingsPatch {
   mode?: ModeSetting | null
+  cardLook?: CardLookId | null
   colors?: { [K in keyof SettingsColors]?: SettingsColors[K] | null } | null
   fileListWidth?: number | null
   conversationWidth?: number | null

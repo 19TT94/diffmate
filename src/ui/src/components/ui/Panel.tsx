@@ -13,7 +13,7 @@ interface PanelProps {
   name: string
   // A pill before the title, e.g. "agent".
   badge?: string
-  // Only colors differ between tones; layout and controls are shared.
+  // Only styling differs between tones; layout and controls are shared.
   tone?: PanelTone
   // Extra header controls, placed before the panel's own buttons.
   actions?: ReactNode
@@ -201,6 +201,7 @@ const Section = styled.section<{ $tone: PanelTone }>`
       : css`
           border: 1px solid ${theme.colors.border};
         `}
+  ${({ theme }) => theme.cardLook?.card}
 
   &[data-collapsed='true'] {
     flex: none;
@@ -233,6 +234,7 @@ const Header = styled.div<{ $tone: PanelTone }>`
           background: ${theme.colors.background};
           color: ${theme.colors.secondary};
         `}
+  ${({ theme }) => theme.cardLook?.header}
 
   ${Section}[data-collapsed='false'] > & {
     border-bottom: 1px solid ${({ theme }) => theme.colors.border};
@@ -255,6 +257,7 @@ const Title = styled.span`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  ${({ theme }) => theme.cardLook?.title}
 `
 
 const Badge = styled.span<{ $tone: PanelTone }>`
@@ -274,6 +277,7 @@ const Badge = styled.span<{ $tone: PanelTone }>`
           background: ${theme.colors.border};
           color: ${theme.colors.muted};
         `}
+  ${({ theme }) => theme.cardLook?.badge}
 `
 
 // Takes the header's text color, so it reads on any tone.
@@ -328,6 +332,7 @@ const Body = styled.div<{ $tone: PanelTone }>`
   /* Agent text is prose of unknown length: scroll it when the panel is
      squeezed rather than cutting it off. */
   overflow-y: ${({ $tone }) => ($tone === 'agent' ? 'auto' : 'visible')};
+  ${({ theme }) => theme.cardLook?.body}
 
   &[hidden] {
     display: none;

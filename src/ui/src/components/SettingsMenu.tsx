@@ -9,8 +9,16 @@ import { useSettings } from '../hooks/useSettings'
 import { HIGHLIGHT_EDITOR_BG } from '../lib/cmTheme'
 import { DEFAULT_DIFF_INTENSITY } from '../lib/settingsTheme'
 
+// Styles
+import { cardLooks } from '../styles/cardLooks'
+
 // Types
-import type { ModeSetting, SettingsColors, SettingsPatch } from '../types'
+import type {
+  CardLookId,
+  ModeSetting,
+  SettingsColors,
+  SettingsPatch,
+} from '../types'
 
 const SWATCH_WIDTH = '2.5rem'
 const SWATCH_HEIGHT = '1.5rem'
@@ -19,6 +27,8 @@ const MODES: { value: ModeSetting; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ]
+// cardLooks is keyed by CardLookId, so its keys are exactly those.
+const CARD_LOOKS = Object.keys(cardLooks) as CardLookId[]
 
 // The cog in the top bar and its popover of display settings. Inputs
 // preview on every `input` event (live) and save on the native `change`
@@ -164,6 +174,29 @@ export function SettingsMenu() {
               </label>
             ))}
           </ModeGroup>
+
+          <Field>
+            <label htmlFor={`${fieldId}-look`}>Card look</label>
+            <LookSelect
+              id={`${fieldId}-look`}
+              aria-describedby={`${fieldId}-look-note`}
+              value={settings.cardLook ?? 'light'}
+              onChange={(event) =>
+                // Every option's value is a CardLookId.
+                updateSettings({ cardLook: event.target.value as CardLookId })
+              }
+            >
+              {CARD_LOOKS.map((id) => (
+                <option key={id} value={id}>
+                  {cardLooks[id].label}
+                </option>
+              ))}
+            </LookSelect>
+          </Field>
+          <Note id={`${fieldId}-look-note`}>
+            Changing the look keeps your agent and primary colors. Dark, Pop and
+            Blueprint use their own link color.
+          </Note>
 
           <Footer>
             <Note>Saved for every review on this computer.</Note>
@@ -412,6 +445,21 @@ const Percent = styled.span`
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: ${({ theme }) => theme.colors.muted};
+`
+
+const LookSelect = styled.select`
+  padding: 2px ${({ theme }) => theme.spacing[1]};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.tertiary};
+  color: ${({ theme }) => theme.colors.secondary};
+  font-size: ${({ theme }) => theme.fontSizes.sm};
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.primary};
+    outline-offset: 1px;
+  }
 `
 
 const ModeGroup = styled.fieldset`

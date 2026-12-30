@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsProvider } from '../../contexts/SettingsContext'
 
 // Components
+import { AgentContext } from '../AgentContext'
+import { HunkView } from '../HunkView'
 import { SettingsMenu } from '../SettingsMenu'
 
 // Utils
@@ -18,7 +20,7 @@ import { stubSystemScheme } from '../../test/systemScheme'
 import { theme } from '../../styles/theme'
 
 // Types
-import type { Settings } from '../../types'
+import type { Hunk, Settings } from '../../types'
 
 vi.mock('../../lib/api', () => ({
   fetchSettings: vi.fn(),
@@ -223,5 +225,86 @@ describe('SettingsMenu mode', () => {
     expect(screen.getByLabelText('draft')).toBe(draft)
     expect(draft).toHaveValue('kept')
     system.restore()
+  })
+})
+
+const HUNK: Hunk = {
+  id: 'a.txt@@hunk1',
+  header: '@@ -1,1 +1,1 @@',
+  oldStart: 1,
+  oldLines: 1,
+  newStart: 1,
+  newLines: 1,
+  lines: [
+    { type: 'context', content: 'same', oldLineNumber: 1, newLineNumber: 1 },
+  ],
+  status: 'pending',
+  summary: 'Why this hunk changed.',
+  comment: null,
+  editedContent: null,
+}
+
+describe('SettingsMenu card look', () => {
+  it('Choosing a look in settings restyles both agent cards and saves it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchSettings).mockReset()
+    vi.mocked(api.fetchSettings).mockResolvedValue({})
+    vi.mocked(api.patchSettings).mockReset()
+    vi.mocked(api.patchSettings).mockResolvedValue({})
+    render(
+      <SettingsProvider>
+        <AgentContext mode="mcp" title="Title" summary="The summary." />
+        <HunkView
+          hunk={HUNK}
+          filePath="a.ts"
+          isFocused={false}
+          onFocus={() => {}}
+          onSetStatus={() => {}}
+          fileContent={null}
+          fileContentError={null}
+          fileContentLoading={false}
+          layout="side-by-side"
+          onLayoutChange={() => {}}
+          onPrev={null}
+          onNext={null}
+          position={{ index: 0, total: 1 }}
+          hasOpenQuestions={false}
+        />
+        <input aria-label="draft" />
+        <SettingsMenu />
+      </SettingsProvider>,
+    )
+    await act(async () => {})
+    const cards = () =>
+      ['agent Title', 'agent Explanation'].map((name) =>
+        screen.getByRole('region', { name }),
+      )
+    const styles = () =>
+      cards().map((card) => {
+        const { border, background } = getComputedStyle(card)
+        return { border, background }
+      })
+    const before = styles()
+    const summaryCard = cards()[0]
+    const draft = screen.getByLabelText('draft')
+    await user.type(draft, 'kept')
+    await user.click(cog())
+    const picker = screen.getByRole('combobox', { name: 'Card look' })
+    expect(picker).toHaveValue('light')
+
+    await user.selectOptions(picker, 'Blueprint')
+
+    expect(picker).toHaveValue('blueprint')
+    styles().forEach((style, index) => {
+      expect(style).not.toEqual(before[index])
+    })
+    expect(api.patchSettings).toHaveBeenCalledTimes(1)
+    expect(api.patchSettings).toHaveBeenCalledWith({ cardLook: 'blueprint' })
+
+    await user.selectOptions(picker, 'Light')
+    expect(styles()).toEqual(before)
+    expect(cards()[0]).toBe(summaryCard)
+    expect(screen.getByLabelText('draft')).toBe(draft)
+    expect(draft).toHaveValue('kept')
   })
 })

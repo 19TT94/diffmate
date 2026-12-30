@@ -2,6 +2,9 @@
 import { readableOnWhite, readableTextOn } from '../lib/color'
 import { DEFAULT_DIFF_INTENSITY, diffTint } from '../lib/settingsTheme'
 
+// Styles
+import type { CardLookStyle } from './cardLooks'
+
 const slate = '#f6f8fa'
 const black = '#1f2328'
 const white = '#ffffff'
@@ -133,4 +136,6 @@ type Widen<T> = {
 export type AppTheme = Widen<ReturnType<typeof buildTheme>> & {
   // Set on dark themes only; native controls are light without it.
   scheme?: 'dark'
+  // Set inside agent cards wearing a look other than Light.
+  cardLook?: CardLookStyle
 }

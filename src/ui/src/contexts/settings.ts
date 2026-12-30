@@ -13,8 +13,8 @@ export interface SettingsContextValue {
   previewSettings: (patch: SettingsPatch) => void
 }
 
-// The light theme with the user's colors, for agent cards, which stay light
-// in every mode. Null outside SettingsProvider.
+// The theme inside agent cards: the light theme with the user's colors and
+// chosen card look, the same in every mode. Null outside SettingsProvider.
 export const AgentCardThemeContext = createContext<AppTheme | null>(null)
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null)
