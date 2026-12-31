@@ -2,7 +2,7 @@
 
 A local-first tool for reviewing AI-agent-generated code diffs before they
 reach GitHub. Opens a browser UI to step through a diff hunk-by-hunk,
-side-by-side, leave comments, and approve or reject individual hunks —
+side-by-side, and approve or reject individual hunks —
 closer to Cursor's review panel than a raw `git diff`. For Claude Code
 specifically, it also lets you ask the live agent session questions about
 a change and get a real answer back, mid-review.
@@ -101,7 +101,7 @@ npm run demo -- /path/to/a/repo --mcp --title "My change"
 ```
 
 This opens a browser tab against that repo's uncommitted changes (staged +
-unstaged + untracked), lets you approve/reject/comment on hunks with the
+unstaged + untracked), lets you approve or reject hunks with the
 full keyboard shortcuts, and on **Submit review** prints the structured
 markdown output to the terminal and shuts the server down. It's a stand-in
 for the real CLI, not the CLI itself, and diffmate itself isn't a git repo

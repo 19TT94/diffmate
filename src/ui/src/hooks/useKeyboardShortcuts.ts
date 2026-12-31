@@ -13,7 +13,6 @@ interface UseKeyboardShortcutsOptions {
   focusedHunkId: string | null
   onFocusHunk: (hunkId: string) => void
   onSetStatus: (hunkId: string, status: HunkStatus) => void
-  onFocusComment: (hunkId: string) => void
   onSubmit: () => void
 }
 
@@ -27,7 +26,6 @@ export function useKeyboardShortcuts({
   focusedHunkId,
   onFocusHunk,
   onSetStatus,
-  onFocusComment,
   onSubmit,
 }: UseKeyboardShortcutsOptions) {
   useEffect(() => {
@@ -87,9 +85,6 @@ export function useKeyboardShortcuts({
         onSetStatus(focusedHunkId, 'approved')
       } else if (event.key === 'r') {
         onSetStatus(focusedHunkId, 'rejected')
-      } else if (event.key === 'c') {
-        event.preventDefault()
-        onFocusComment(focusedHunkId)
       }
     }
 
@@ -101,7 +96,6 @@ export function useKeyboardShortcuts({
     focusedHunkId,
     onFocusHunk,
     onSetStatus,
-    onFocusComment,
     onSubmit,
   ])
 }

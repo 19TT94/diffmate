@@ -3,8 +3,8 @@ export type InstallClient = 'claude' | 'cursor'
 export const SKILL_NAME = 'diffmate-review'
 
 const DESCRIPTION =
-  'Opens a diffmate review in the browser so the user can approve, reject, ' +
-  'comment on and ask about each hunk, then acts on the result. Reviews the ' +
+  'Opens a diffmate review in the browser so the user can approve, reject ' +
+  'and ask about each hunk, then acts on the result. Reviews the ' +
   'uncommitted changes by default, or a branch or a GitHub PR URL when one is ' +
   'named. Use when the user asks to review changes, a branch or a PR with ' +
   'diffmate, or to walk through a diff hunk by hunk.'
@@ -85,17 +85,19 @@ Call \`wait_for_activity\` again after each result:
 
 ## Act on the result
 
-**Your own changes:** leave approved hunks alone. Change every rejected
-hunk as its comment asks (no comment means revert it), and factor in
-comments on pending hunks. Hunks listed under \`Not reviewed (routine)\`
+**Your own changes:** leave approved hunks alone. The review takes no written
+comments, so for each rejected hunk do what the user said about it in the
+conversation, and if they said nothing, ask what they want before you change
+or revert it. Hunks listed under \`Not reviewed (routine)\`
 were never looked at: treat them as unreviewed, never as approved, and don't
 read the lack of feedback on them as sign-off. Answer any
 \`unansweredQuestions\` in your summary. Call \`end_review\`, then summarize what you changed.
 
 **Code you didn't write:** call \`end_review\`, then draft a GitHub review:
 
-- an inline comment at each rejected hunk, carrying its comment;
-- inline comments for comments on approved or pending hunks;
+- an inline comment at each rejected hunk, saying what the user said about it
+  (ask them if they said nothing);
+- inline comments for points they raised about other hunks;
 - "Request changes" if anything was rejected, otherwise "Comment".
 
 Show the draft and ask before posting it. Never edit, commit to or push the
