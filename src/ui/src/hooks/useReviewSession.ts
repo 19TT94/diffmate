@@ -37,6 +37,20 @@ export function flattenHunks(
   )
 }
 
+// The walkthrough's steps, each with its hunks in step order. Hidden routine
+// hunks are dropped, then the steps left empty.
+export function flattenSteps(
+  session: ReviewSessionSummary | null,
+  showAll = true,
+): FlatHunk[][] {
+  const flat = flattenHunks(session, showAll)
+  if (!session?.steps) return flat.map((entry) => [entry])
+  const byId = new Map(flat.map((entry) => [entry.hunk.id, entry]))
+  return session.steps
+    .map((step) => step.hunkIds.flatMap((id) => byId.get(id) ?? []))
+    .filter((entries) => entries.length > 0)
+}
+
 export function useReviewSession() {
   const [session, setSession] = useState<ReviewSessionSummary | null>(null)
   const [focusedHunkId, setFocusedHunkId] = useState<string | null>(null)

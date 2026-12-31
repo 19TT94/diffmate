@@ -272,6 +272,7 @@ function summarizeSession(session: ReviewSession) {
     mode: session.mode,
     scope: session.scope,
     files: session.files,
+    steps: session.steps,
     title: session.title,
     summary: session.summary,
     questions: session.questions,

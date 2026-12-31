@@ -12,7 +12,7 @@ import App from '../App'
 import * as api from '../lib/api'
 
 // Types
-import type { Question, ReviewSessionSummary } from '../types'
+import type { Hunk, HunkStatus, Question, ReviewSessionSummary } from '../types'
 
 vi.mock('../lib/api', () => ({
   fetchSession: vi.fn(),
@@ -384,5 +384,165 @@ describe('App dark mode', () => {
       // Text that sets no color of its own, like the body around the prose.
       expect(textColor(body)).toBe('rgb(31, 35, 40)')
     }
+  })
+})
+
+// Three hunks over two files. The first step groups a.ts's hunk with b.ts's
+// first one; b.ts's second hunk is a step of its own.
+function groupedSession(
+  overrides: Partial<ReviewSessionSummary> = {},
+  statuses: Record<string, HunkStatus> = {},
+  notes: Record<string, string> = {},
+): ReviewSessionSummary {
+  const base = fixtureSession()
+  const file = base.files[0]!
+  const hunk = (id: string, what?: string): Hunk => {
+    const note = notes[id] ?? what
+    return {
+      ...file.hunks[0]!,
+      id,
+      status: statuses[id] ?? 'pending',
+      commentary: note
+        ? { what: note, context: null, why: null, tests: null }
+        : null,
+    }
+  }
+  return {
+    ...base,
+    files: [
+      { ...file, path: 'a.ts', hunks: [hunk('a1', 'Adds the loader.')] },
+      {
+        ...file,
+        path: 'b.ts',
+        hunks: [hunk('b1'), hunk('b2', 'Unrelated fix.')],
+      },
+    ],
+    steps: [{ hunkIds: ['a1', 'b1'] }, { hunkIds: ['b2'] }],
+    ...overrides,
+  }
+}
+
+const stepBar = () =>
+  within(screen.getByRole('toolbar', { name: 'Hunk actions' }))
+const diffOf = (path: string) =>
+  within(screen.getByRole('region', { name: path }))
+const explanation = () =>
+  screen.getByRole('region', { name: 'agent Explanation' })
+const fileRow = (name: string) =>
+  within(screen.getByRole('navigation', { name: 'Changed files' })).getByText(
+    name,
+  )
+
+describe('App grouped steps', () => {
+  it('A grouped step shows one explanation above each diff and its file path', async () => {
+    await renderApp(groupedSession())
+
+    expect(
+      screen.getAllByRole('region', { name: 'agent Explanation' }),
+    ).toHaveLength(1)
+    expect(explanation()).toHaveTextContent('Adds the loader.')
+    for (const path of ['a.ts', 'b.ts']) {
+      expect(
+        explanation().compareDocumentPosition(
+          screen.getByRole('region', { name: path }),
+        ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+  })
+
+  it("A later entry's explanation shows above its own diff", async () => {
+    await renderApp(groupedSession({}, {}, { b1: 'Calls it.' }))
+
+    const [first, later] = screen.getAllByRole('region', {
+      name: 'agent Explanation',
+    })
+    expect(first).toHaveTextContent('Adds the loader.')
+    expect(later).toHaveTextContent('Calls it.')
+    const follows = (before: Element, after: Element) =>
+      expect(before.compareDocumentPosition(after)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    follows(screen.getByRole('region', { name: 'a.ts' }), later!)
+    follows(later!, screen.getByRole('region', { name: 'b.ts' }))
+  })
+
+  it('Approving a step approves every hunk in it', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession())
+
+    await user.click(stepBar().getByRole('button', { name: 'Approve' }))
+
+    expect(vi.mocked(api.setHunkStatus).mock.calls).toEqual([
+      ['a1', 'approved'],
+      ['b1', 'approved'],
+    ])
+  })
+
+  it('Rejecting one diff leaves the rest of its step alone', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession())
+
+    await user.click(diffOf('b.ts').getByRole('button', { name: 'Reject' }))
+
+    expect(vi.mocked(api.setHunkStatus).mock.calls).toEqual([
+      ['b1', 'rejected'],
+    ])
+    // Still on the same step.
+    expect(explanation()).toHaveTextContent('Adds the loader.')
+  })
+
+  it('Prev, Next and the counter move by step', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession())
+    const next = () => stepBar().getByRole('button', { name: 'Next hunk' })
+
+    expect(stepBar().getByText('Step 1 of 2')).toBeTruthy()
+    await user.click(next())
+    expect(stepBar().getByText('Step 2 of 2')).toBeTruthy()
+    expect(explanation()).toHaveTextContent('Unrelated fix.')
+    expect(next()).toBeDisabled()
+
+    await user.click(stepBar().getByRole('button', { name: 'Previous hunk' }))
+    expect(stepBar().getByText('Step 1 of 2')).toBeTruthy()
+
+    await user.keyboard('{Meta>}{ArrowRight}{/Meta}')
+    expect(stepBar().getByText('Step 2 of 2')).toBeTruthy()
+  })
+
+  it('Selecting a file opens the step with its first visible hunk', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession())
+
+    // b.ts's first hunk is in the first step, though b.ts has a later one.
+    await user.click(stepBar().getByRole('button', { name: 'Next hunk' }))
+    await user.click(fileRow('b.ts'))
+
+    expect(stepBar().getByText('Step 1 of 2')).toBeTruthy()
+    expect(explanation()).toHaveTextContent('Adds the loader.')
+  })
+
+  it('The a and r keys decide the whole step', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession({ steps: [{ hunkIds: ['a1', 'b1'] }] }))
+
+    await user.keyboard('a')
+    await user.keyboard('r')
+
+    expect(vi.mocked(api.setHunkStatus).mock.calls).toEqual([
+      ['a1', 'approved'],
+      ['b1', 'approved'],
+      ['a1', 'rejected'],
+      ['b1', 'rejected'],
+    ])
+  })
+
+  it('Deciding a step moves to the next step with pending hunks', async () => {
+    const user = userEvent.setup()
+    await renderApp(groupedSession())
+
+    await user.click(stepBar().getByRole('button', { name: 'Approve' }))
+
+    // Not b1: it's part of the step just decided.
+    expect(stepBar().getByText('Step 2 of 2')).toBeTruthy()
   })
 })

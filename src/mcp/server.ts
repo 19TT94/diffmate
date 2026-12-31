@@ -91,7 +91,12 @@ const TOOLS = [
             'hidden unless the reviewer shows all. Prefer what / context / ' +
             'why (and tests) over summary: what the hunk does, what to know ' +
             'from other files (path:line), and why this way including the ' +
-            'alternative you rejected.',
+            'alternative you rejected. Entries sharing a group string are ' +
+            'reviewed as one step with one approval, in the order listed, ' +
+            'even across files; routine is ignored for them. Group only ' +
+            'hunks that make one point, about four at most. Put the shared ' +
+            'reasoning on the first entry, which heads the step; a later ' +
+            "entry's commentary shows above its own diff.",
           items: {
             type: 'object',
             properties: {
@@ -103,6 +108,7 @@ const TOOLS = [
               why: { type: 'string' },
               tests: { type: 'string' },
               routine: { type: 'boolean' },
+              group: { type: 'string' },
             },
             required: ['path', 'hunk'],
           },

@@ -7,6 +7,9 @@ interface UseKeyboardShortcutsOptions {
   // One array of hunk ids per file, in file order — lets hunk-nav flatten
   // across files while file-nav can jump to a file's first hunk.
   hunkIdsByFile: string[][]
+  // One array of hunk ids per step, in walkthrough order; Cmd/Ctrl+Left and
+  // Right move by these. Defaults to one step per hunk.
+  stepHunkIds?: string[][]
   focusedHunkId: string | null
   onFocusHunk: (hunkId: string) => void
   onSetStatus: (hunkId: string, status: HunkStatus) => void
@@ -20,6 +23,7 @@ function clamp(value: number, min: number, max: number): number {
 
 export function useKeyboardShortcuts({
   hunkIdsByFile,
+  stepHunkIds,
   focusedHunkId,
   onFocusHunk,
   onSetStatus,
@@ -27,17 +31,17 @@ export function useKeyboardShortcuts({
   onSubmit,
 }: UseKeyboardShortcutsOptions) {
   useEffect(() => {
-    const flatIds = hunkIdsByFile.flat()
+    const steps = stepHunkIds ?? hunkIdsByFile.flat().map((id) => [id])
 
     function stepHunk(delta: number): void {
-      if (flatIds.length === 0) return
-      const index = focusedHunkId ? flatIds.indexOf(focusedHunkId) : -1
+      if (steps.length === 0) return
+      const index = steps.findIndex((ids) => ids.includes(focusedHunkId ?? ''))
       const next = clamp(
         (index === -1 ? 0 : index) + delta,
         0,
-        flatIds.length - 1,
+        steps.length - 1,
       )
-      onFocusHunk(flatIds[next]!)
+      onFocusHunk(steps[next]![0]!)
     }
 
     function stepFile(delta: number): void {
@@ -93,6 +97,7 @@ export function useKeyboardShortcuts({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [
     hunkIdsByFile,
+    stepHunkIds,
     focusedHunkId,
     onFocusHunk,
     onSetStatus,

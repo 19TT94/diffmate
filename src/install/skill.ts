@@ -60,6 +60,12 @@ Give each entry \`what\`, \`context\` and \`why\`, one or two lines each:
 - \`why\`: why it is done this way, including the alternative you rejected.
 - \`tests\` (optional): the test that covers it and what it proves.
 
+When several hunks make one point (a new function, its caller and its test),
+give their entries the same \`group\` string so they are reviewed as one step.
+Group only hunks that make one point, about four at most, and put the shared
+reasoning on the first entry, which heads the step. Give a later entry its own
+commentary only for what is specific to its hunk; it shows above that diff.
+
 For **code you didn't write** (a PR or someone else's branch), list only hunks
 worth pointing out, such as risky logic or a missing test. Don't add a
 disclaimer.

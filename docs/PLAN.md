@@ -224,6 +224,9 @@ fileCount, hunkCount, unmatchedSummaries }`. `title`/`summary` are
   leads into the next. Entries that are malformed or match no hunk come
   back in `unmatchedSummaries` instead of failing the call. `summary` is
   optional: an entry without one only places its file in the walkthrough.
+  Entries sharing an optional `group` string form one review step (the first
+  entry's commentary heads it, later ones sit above their own diffs); the
+  session serves the ordered `steps`, and decisions stay per hunk.
   `branch` reviews a branch against `base` (default: the repo's default
   branch): the worktree it's checked out in, uncommitted changes included,
   or, when it isn't checked out, the committed `base...branch` diff with file

@@ -10,7 +10,11 @@ import { SubmitConfirm } from './components/SubmitConfirm'
 import { TopBar } from './components/TopBar'
 
 // Hooks
-import { flattenHunks, useReviewSession } from './hooks/useReviewSession'
+import {
+  flattenHunks,
+  flattenSteps,
+  useReviewSession,
+} from './hooks/useReviewSession'
 import { useSettings } from './hooks/useSettings'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 
@@ -73,15 +77,22 @@ const App = () => {
   const hunkIdsByFile = visibleFiles.map((file) =>
     file.hunks.map((hunk) => hunk.id),
   )
-  const currentIndex = flatHunks.findIndex(
-    (entry) => entry.hunk.id === focusedHunkId,
+  const steps = flattenSteps(session, showAll)
+  const focusedStep = steps.findIndex((step) =>
+    step.some((entry) => entry.hunk.id === focusedHunkId),
   )
   // A focus on a hunk that just got hidden falls back to the first visible.
-  const currentEntry = flatHunks[currentIndex === -1 ? 0 : currentIndex] ?? null
-  const currentPath = currentEntry?.file.path ?? null
+  const stepIndex = focusedStep === -1 ? 0 : focusedStep
+  const currentStep = steps[stepIndex] ?? []
+  const currentEntry = currentStep[0] ?? null
+  // The focused hunk's file, which may not be the step's first.
+  const currentPath =
+    currentStep.find((entry) => entry.hunk.id === focusedHunkId)?.file.path ??
+    currentEntry?.file.path ??
+    null
   const { prev: prevHunkId, next: nextHunkId } = currentEntry
     ? adjacentHunkIds(
-        flatHunks.map((entry) => entry.hunk),
+        steps.map((step) => step[0]!.hunk),
         currentEntry.hunk.id,
       )
     : { prev: null, next: null }
@@ -95,17 +106,26 @@ const App = () => {
     document.getElementById(`comment-${hunkId}`)?.focus()
   }
 
-  // Advances focus to whatever pending work is left after deciding a hunk,
-  // wrapping across file boundaries — the optimistic setFocusedHunkId is
-  // safe because useReviewSession's refresh() (triggered by setHunkStatus)
-  // keeps it as long as it still names a real hunk once the session re-fetches.
+  // Decides every hunk of the step holding `hunkId`, then moves to the next
+  // step with pending work, wrapping around. Setting the focus before the
+  // writes land is safe: the re-fetch keeps it while it names a real hunk.
   function handleSetStatus(hunkId: string, status: HunkStatus): void {
+    const step =
+      steps.find((entries) =>
+        entries.some((entry) => entry.hunk.id === hunkId),
+      ) ?? currentStep
+    // Each step stands in as its first hunk, pending if any of its hunks is.
     const next = findNextPendingHunkId(
-      flatHunks.map((entry) => entry.hunk),
-      hunkId,
+      steps.map((entries) => ({
+        ...entries[0]!.hunk,
+        status: entries.some((entry) => entry.hunk.status === 'pending')
+          ? 'pending'
+          : entries[0]!.hunk.status,
+      })),
+      step[0]?.hunk.id ?? null,
     )
     if (next) setFocusedHunkId(next)
-    setHunkStatus(hunkId, status)
+    for (const entry of step) setHunkStatus(entry.hunk.id, status)
   }
 
   function handleBulkSetStatus(file: ReviewFile, status: HunkStatus): void {
@@ -132,6 +152,7 @@ const App = () => {
 
   useKeyboardShortcuts({
     hunkIdsByFile,
+    stepHunkIds: steps.map((step) => step.map((entry) => entry.hunk.id)),
     focusedHunkId,
     onFocusHunk: setFocusedHunkId,
     onSetStatus: handleSetStatus,
@@ -202,13 +223,16 @@ const App = () => {
               <HunkStepper
                 file={currentEntry.file}
                 hunk={currentEntry.hunk}
+                others={currentStep.slice(1)}
+                position={{ index: stepIndex, total: steps.length }}
                 onPrev={prevHunkId ? () => setFocusedHunkId(prevHunkId) : null}
                 onNext={nextHunkId ? () => setFocusedHunkId(nextHunkId) : null}
                 onSetStatus={handleSetStatus}
+                onSetHunkStatus={setHunkStatus}
                 layout={diffLayout}
                 onLayoutChange={setDiffLayout}
-                hasOpenQuestions={openQuestionHunkIds(questions).has(
-                  currentEntry.hunk.id,
+                hasOpenQuestions={currentStep.some((entry) =>
+                  openQuestionHunkIds(questions).has(entry.hunk.id),
                 )}
               />
             ) : (
