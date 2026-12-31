@@ -17,7 +17,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a2',
         onFocusHunk,
         onSetStatus: vi.fn(),
-        onFocusComment: vi.fn(),
         onSubmit: vi.fn(),
       }),
     )
@@ -38,7 +37,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a1',
         onFocusHunk,
         onSetStatus: vi.fn(),
-        onFocusComment: vi.fn(),
         onSubmit: vi.fn(),
       }),
     )
@@ -56,7 +54,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a1',
         onFocusHunk: vi.fn(),
         onSetStatus,
-        onFocusComment: vi.fn(),
         onSubmit: vi.fn(),
       }),
     )
@@ -74,7 +71,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a1',
         onFocusHunk: vi.fn(),
         onSetStatus: vi.fn(),
-        onFocusComment: vi.fn(),
         onSubmit,
       }),
     )
@@ -95,7 +91,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a1',
         onFocusHunk: vi.fn(),
         onSetStatus,
-        onFocusComment: vi.fn(),
         onSubmit: vi.fn(),
       }),
     )
@@ -116,7 +111,6 @@ describe('useKeyboardShortcuts', () => {
         focusedHunkId: 'a1',
         onFocusHunk: vi.fn(),
         onSetStatus,
-        onFocusComment: vi.fn(),
         onSubmit: vi.fn(),
       }),
     )

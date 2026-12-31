@@ -179,10 +179,11 @@ stdout → exit.
 
 UI: file list sidebar with per-file status badge (pending/approved/
 rejected/mixed) and +/− stat; side-by-side before/after panes per hunk;
-per-hunk toolbar (Approve / Reject / Reset) + comment textarea; file-level
+per-hunk toolbar (Approve / Reject / Reset); file-level
 bulk approve/reject. Keyboard shortcuts match the reference tool (⌘←/⌘→ hunk
-nav, ⌘↑/⌘↓ file nav, ⌘↵ submit) plus new ones: `a` approve, `r` reject, `c`
-focus comment box.
+nav, ⌘↑/⌘↓ file nav, ⌘↵ submit) plus new ones: `a` approve, `r` reject. The
+UI has no comment box: the engine and REST API accept comments, and in MCP
+reviews the reviewer explains themselves in the Conversation panel.
 
 Structured output rules on submit (markdown by default, `--json` for a
 machine-readable variant):
@@ -303,13 +304,13 @@ see #46):
    It then runs the loop: `start_review` → loop `wait_for_activity` → on
    `question`, answer and loop; on `no_activity`, loop without narrating; on
    `review_complete`, stop. For the agent's own changes: leave approved
-   hunks untouched, address every rejected hunk (comment = the requested
-   change), factor in comments on pending hunks, call `end_review`, and
+   hunks untouched, address every rejected hunk as the user asked in the
+   conversation (asking first if they said nothing), call `end_review`, and
    summarize what changed. For code it didn't write (a PR or someone else's
    branch): hunk summaries only where something is worth pointing out; after
-   the review, draft a GitHub review (inline comments for rejected and
-   commented hunks; "Request changes" if anything was rejected, else
-   "Comment") and ask before posting. It never edits or pushes that branch
+   the review, draft a GitHub review (inline comments for rejected hunks and
+   points raised in the conversation; "Request changes" if anything was
+   rejected, else "Comment") and ask before posting. It never edits or pushes that branch
    unless asked.
 
 A Claude Code plugin bundling the server and skill is a separate spike
@@ -327,7 +328,7 @@ A Claude Code plugin bundling the server and skill is a separate spike
   **Done.**
 - **M5** UI — React + TypeScript + styled-components (Vite), its own
   package under `src/ui/` (file list, side-by-side hunks, approve/reject,
-  comments, shortcuts). Talks to the REST/SSE contract M4 exposes; can
+  shortcuts). Talks to the REST/SSE contract M4 exposes; can
   start in parallel against a mock. Largest single chunk of work. **Done**,
   built with `npm run build:ui` (output: `src/ui/dist`).
 - **M6** `output.ts` (feedback builder per phase-1 rules) — depends on M3.
@@ -417,7 +418,7 @@ A Claude Code plugin bundling the server and skill is a separate spike
 ## Verification
 
 - **Phase 1**: `npm link`, run `diffmate` inside a repo with uncommitted
-  changes, confirm side-by-side rendering, approve/reject/comment a few
+  changes, confirm side-by-side rendering, approve/reject a few
   hunks, submit, and check the printed markdown matches the rules above
   (approved-no-comment excluded, rejected always shown, etc). Test
   `--staged` and `--base <ref>` scopes, and an untracked-file case.
@@ -425,4 +426,4 @@ A Claude Code plugin bundling the server and skill is a separate spike
   in a scratch repo, run the `diffmate-review` skill, ask a question from the
   browser mid-review, confirm the answer round-trips back to the correct
   hunk's thread, submit, and confirm the agent's loop terminates on
-  `review_complete` and acts only on rejected/commented hunks.
+  `review_complete` and acts only on rejected hunks and what was asked.

@@ -102,10 +102,6 @@ const App = () => {
     if (firstHunkId) setFocusedHunkId(firstHunkId)
   }
 
-  function onFocusComment(hunkId: string): void {
-    document.getElementById(`comment-${hunkId}`)?.focus()
-  }
-
   // Decides every hunk of the step holding `hunkId`, then moves to the next
   // step with pending work, wrapping around. Setting the focus before the
   // writes land is safe: the re-fetch keeps it while it names a real hunk.
@@ -156,7 +152,6 @@ const App = () => {
     focusedHunkId,
     onFocusHunk: setFocusedHunkId,
     onSetStatus: handleSetStatus,
-    onFocusComment,
     onSubmit: requestSubmit,
   })
 

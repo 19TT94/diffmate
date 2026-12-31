@@ -108,8 +108,8 @@ Shared UI in `components/ui/` may colocate styled definitions with exports.
   avoids drift between the UI and the server's `ReviewSession`.
 - `useKeyboardShortcuts` is presentation-agnostic: it takes ids and
   callbacks, never touches the DOM directly. Scrolling to the focused
-  hunk/file and focusing the comment box are done via `id` attributes
-  (`hunk-<id>`, `file-section-<index>`, `comment-<id>`) and
+  hunk/file is done via `id` attributes
+  (`hunk-<id>`, `file-section-<index>`) and
   `document.getElementById` in `App.tsx`, not a ref registry — this is a
   small, flat component tree where that's simpler than plumbing refs
   through props.
