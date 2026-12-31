@@ -39,7 +39,7 @@ interface HunkViewProps {
 }
 
 // A borderless toolbar over the agent's explanation, then the diff panel
-// (old vs new, one scrollbar). Its larger view can switch to the whole file.
+// (old vs new, one scrollbar, or the whole file), headed by the file's path.
 export function HunkView({
   hunk,
   filePath,
@@ -97,7 +97,7 @@ export function HunkView({
 
       {diffs ?? (
         <DiffPanel
-          title="Diff"
+          title={filePath}
           hunk={hunk}
           filePath={filePath}
           fileContent={fileContent}

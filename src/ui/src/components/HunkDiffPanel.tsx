@@ -9,6 +9,9 @@ import { ViewModeToggle } from './ui/ViewModeToggle'
 import { FileEditor } from './FileEditor'
 import { HunkDiff } from './HunkDiff'
 
+// Utils
+import { isAddOnlyHunk } from '../lib/cmReview'
+
 // Types
 import type { DiffLayout, Hunk } from '../types'
 
@@ -26,7 +29,8 @@ export interface HunkDiffPanelProps {
   className?: string
 }
 
-// One hunk's diff, old vs new. Its larger view can switch to the whole file.
+// One hunk's diff, old vs new, or the whole file. A hunk that only adds lines
+// opens on the file; others offer it from the larger view.
 export function HunkDiffPanel({
   title,
   hunk,
@@ -39,8 +43,17 @@ export function HunkDiffPanel({
   controls,
   className,
 }: HunkDiffPanelProps) {
-  const [diffView, setDiffView] = useState<'diff' | 'file'>('diff')
-  // The whole file in the larger diff view: read-only, scrolled to the hunk.
+  // The view picked by hand, for that hunk only.
+  const [choice, setChoice] = useState<{
+    hunkId: string
+    view: 'diff' | 'file'
+  } | null>(null)
+  // Without the file's content there is nothing to open on, so show the diff.
+  const addOnly =
+    isAddOnlyHunk(hunk) && (fileContentLoading || fileContent !== null)
+  const diffView =
+    choice?.hunkId === hunk.id ? choice.view : addOnly ? 'file' : 'diff'
+  // The whole file: read-only, scrolled to the hunk.
   const fullFile = fileContentLoading ? (
     <Placeholder>Loading file…</Placeholder>
   ) : fileContent === null ? (
@@ -55,32 +68,47 @@ export function HunkDiffPanel({
     />
   )
 
+  // In the header of an add-only hunk; other hunks keep it in the larger view.
+  const viewToggle = (
+    <Button
+      size="sm"
+      variant="secondary"
+      aria-pressed={diffView === 'file'}
+      title="Switch between this hunk's diff and the whole file, opened at the hunk"
+      onClick={() =>
+        setChoice({
+          hunkId: hunk.id,
+          view: diffView === 'file' ? 'diff' : 'file',
+        })
+      }
+    >
+      {diffView === 'file' ? 'Show diff' : 'View full file'}
+    </Button>
+  )
+
   return (
     <Panel
       className={className}
-      title={title}
+      title={
+        <Path title={title}>
+          <bdi dir="ltr">{title}</bdi>
+        </Path>
+      }
       name="diff"
       expandable
       actions={
         <>
           {controls}
-          <ViewModeToggle layout={layout} onLayoutChange={onLayoutChange} />
+          {addOnly && viewToggle}
+          {!(addOnly && diffView === 'file') && (
+            <ViewModeToggle layout={layout} onLayoutChange={onLayoutChange} />
+          )}
         </>
       }
-      expandedActions={
-        <Button
-          size="sm"
-          variant="secondary"
-          aria-pressed={diffView === 'file'}
-          title="Switch between this hunk's diff and the whole file, opened at the hunk"
-          onClick={() => setDiffView(diffView === 'file' ? 'diff' : 'file')}
-        >
-          {diffView === 'file' ? 'Show diff' : 'View full file'}
-        </Button>
-      }
+      expandedActions={!addOnly && viewToggle}
     >
       {(expanded) =>
-        expanded && diffView === 'file' ? (
+        diffView === 'file' && (addOnly || expanded) ? (
           <FullFile>{fullFile}</FullFile>
         ) : (
           <HunkDiff hunk={hunk} filePath={filePath} layout={layout} />
@@ -91,6 +119,18 @@ export function HunkDiffPanel({
 }
 
 // Style Overrides
+// A long path is cut at the front, so the file name stays readable: the box
+// runs right to left to put the ellipsis there, and the <bdi> keeps the path
+// itself left to right.
+const Path = styled.span`
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+`
+
 const FullFile = styled.div`
   flex: 1;
   min-height: 0;

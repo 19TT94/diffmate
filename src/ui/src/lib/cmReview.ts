@@ -20,13 +20,16 @@ import type { DiffLine, Hunk } from '../types'
 // The current hunk's position inside a whole-file editor: an inclusive
 // 1-based line range in the new file. A pure deletion (newLines === 0) has
 // no lines of its own, so kind is 'deletion' and the span collapses to the
-// single surviving line that reads as the insertion point.
-export type ReviewSpanKind = 'span' | 'deletion'
+// single surviving line that reads as the insertion point. A hunk that only
+// adds lines is 'added': just those lines are highlighted, not the whole span.
+export type ReviewSpanKind = 'span' | 'deletion' | 'added'
 
 export interface ReviewSpan {
   kind: ReviewSpanKind
   startLine: number
   endLine: number
+  // The lines to highlight, for kind 'added'.
+  addedLines?: number[]
 }
 
 export interface DiffGutterMark {
@@ -81,21 +84,30 @@ export function buildSpanValue(
   const end = Math.max(Math.min(span.endLine, doc.lines), start)
   const decoBuilder = new RangeSetBuilder<Decoration>()
   const markerBuilder = new RangeSetBuilder<GutterMarker>()
+  const added = span.addedLines && new Set(span.addedLines)
   for (let lineNumber = start; lineNumber <= end; lineNumber++) {
+    if (added && !added.has(lineNumber)) continue
     const line = doc.line(lineNumber)
     const decorative = span.kind === 'deletion' && lineNumber === start
     decoBuilder.add(
       line.from,
       line.from,
       Decoration.line({
-        class: decorative ? 'cm-hunk-deletion' : 'cm-hunk-span',
+        class: decorative
+          ? 'cm-hunk-deletion'
+          : added
+            ? 'cm-diff-row-add'
+            : 'cm-hunk-span',
       }),
     )
     if (!decorative) {
       markerBuilder.add(
         line.from,
         line.from,
-        new HunkGutterMarker(String(lineNumber), 'cm-hunk-gutter'),
+        new HunkGutterMarker(
+          String(lineNumber),
+          added ? 'cm-diff-gutter-add' : 'cm-hunk-gutter',
+        ),
       )
     }
   }
@@ -127,6 +139,16 @@ export const reviewSpanField = StateField.define<SpanFieldValue>({
   },
 })
 
+// Centers a scroll target by moving only the editor's own scroller. By default
+// CodeMirror also scrolls every ancestor, which would push a step of several
+// hunks past its first ones as each file below opens.
+export const scrollWithinEditor = EditorView.scrollHandler.of((view, range) => {
+  const block = view.lineBlockAt(range.head)
+  view.scrollDOM.scrollTop =
+    block.top - (view.scrollDOM.clientHeight - block.height) / 2
+  return true
+})
+
 export function scrollLineIntoView(view: EditorView, lineNumber: number): void {
   const doc = view.state.doc
   const target = Math.min(Math.max(lineNumber, 1), doc.lines)
@@ -138,8 +160,22 @@ export function scrollLineIntoView(view: EditorView, lineNumber: number): void {
 }
 
 // Maps a hunk onto the new file: an inclusive 1-based line range. A pure
-// deletion (newLines === 0) collapses to a single marker line at newStart.
+// deletion (newLines === 0) collapses to a single marker line at newStart, and
+// a hunk that only adds lines runs from its first added line to its last.
 export function reviewSpanForHunk(hunk: Hunk): ReviewSpan | null {
+  if (isAddOnlyHunk(hunk)) {
+    const addedLines = hunk.lines.flatMap((line) =>
+      line.type === 'add' && line.newLineNumber !== null
+        ? [line.newLineNumber]
+        : [],
+    )
+    return {
+      kind: 'added',
+      startLine: addedLines[0]!,
+      endLine: addedLines[addedLines.length - 1]!,
+      addedLines,
+    }
+  }
   if (hunk.newLines === 0) {
     return {
       kind: 'deletion',
@@ -152,6 +188,13 @@ export function reviewSpanForHunk(hunk: Hunk): ReviewSpan | null {
     startLine: hunk.newStart,
     endLine: hunk.newStart + hunk.newLines - 1,
   }
+}
+
+export function isAddOnlyHunk(hunk: Hunk): boolean {
+  return (
+    hunk.lines.some((line) => line.type === 'add') &&
+    !hunk.lines.some((line) => line.type === 'del')
+  )
 }
 
 function diffLinesToDoc(hunk: Hunk): Text {
