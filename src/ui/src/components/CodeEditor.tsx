@@ -27,6 +27,7 @@ import { languageExtensionFromPath } from '../lib/cmLanguage'
 import {
   reviewSpanField,
   scrollLineIntoView,
+  scrollWithinEditor,
   setReviewSpanEffect,
   type ReviewSpan,
   diffSideExtensions,
@@ -110,6 +111,7 @@ export function CodeEditor({
               EditorState.readOnly.of(true),
               EditorView.editable.of(false),
               EditorView.contentAttributes.of({ 'aria-readonly': 'true' }),
+              scrollWithinEditor,
             ]
           : []),
       lineNumbers(),
@@ -164,14 +166,19 @@ export function CodeEditor({
     })
   }, [diffAddBg, diffDelBg])
 
+  // Compared by value: callers build a new span object on every render, and
+  // scrolling again would pull the reader away from where they had scrolled to.
+  const spanKey = JSON.stringify(hunkSpan ?? null)
+
   useEffect(() => {
     if (readOnly) return
     const view = viewRef.current
     if (!view) return
-    const span = hunkSpan ?? null
+    const span = JSON.parse(spanKey) as ReviewSpan | null // our own JSON
     view.dispatch({ effects: setReviewSpanEffect.of(span) })
     if (span) scrollLineIntoView(view, span.startLine)
-  }, [hunkSpan, readOnly])
+    // The first three rebuild the view, which then needs the span again.
+  }, [spanKey, filePath, mode, readOnly, locked])
 
   if (mode === 'diff') {
     if (!hunk && !diffLines) return null

@@ -1,3 +1,4 @@
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -74,7 +75,12 @@ describe('HunkStepper', () => {
       />,
     )
 
-    expect(document.body.textContent).not.toContain('src/a.txt')
+    // The path shows once, as the diff panel's heading.
+    expect(screen.getAllByText('src/a.txt')).toEqual([
+      within(screen.getByRole('region', { name: 'src/a.txt' })).getByText(
+        'src/a.txt',
+      ),
+    ])
   })
 
   it('puts Prev/Next in the hunk toolbar with Approve, and drops the bottom nav', () => {

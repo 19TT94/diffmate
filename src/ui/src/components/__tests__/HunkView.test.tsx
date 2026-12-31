@@ -30,6 +30,24 @@ function fixtureHunk(overrides: Partial<Hunk> = {}): Hunk {
   }
 }
 
+// Two added lines around one the file already had, at lines 2 to 4.
+function addOnlyHunk(overrides: Partial<Hunk> = {}): Hunk {
+  return fixtureHunk({
+    oldStart: 2,
+    oldLines: 1,
+    newStart: 2,
+    newLines: 3,
+    lines: [
+      { type: 'add', content: 'two', oldLineNumber: null, newLineNumber: 2 },
+      { type: 'context', content: 'three', oldLineNumber: 2, newLineNumber: 3 },
+      { type: 'add', content: 'four', oldLineNumber: null, newLineNumber: 4 },
+    ],
+    ...overrides,
+  })
+}
+
+const FILE = 'one\ntwo\nthree\nfour\nfive'
+
 function renderHunkView(
   overrides: Partial<Parameters<typeof HunkView>[0]> = {},
 ) {
@@ -242,14 +260,14 @@ describe('HunkView', () => {
     renderHunkView()
 
     const toolbar = document.querySelector('[role="toolbar"]')!
-    const diff = screen.getByRole('region', { name: 'Diff' })
+    const diff = screen.getByRole('region', { name: 'a.ts' })
     expect(diff.contains(toolbar)).toBe(false)
   })
 
   it('puts the side-by-side/inline toggle in the diff panel', () => {
     renderHunkView()
 
-    const diff = screen.getByRole('region', { name: 'Diff' })
+    const diff = screen.getByRole('region', { name: 'a.ts' })
     expect(
       diff.querySelector('[role="group"][aria-label="Diff view"]'),
     ).not.toBeNull()
@@ -301,5 +319,153 @@ describe('HunkView', () => {
     expect(
       screen.getByRole('button', { name: 'Open diff in a larger view' }),
     ).toBeTruthy()
+  })
+
+  it('opens a hunk that only adds lines on the full file', async () => {
+    renderHunkView({ hunk: addOnlyHunk(), fileContent: FILE })
+
+    const editor = await screen.findByTestId('cm-editable')
+    expect(editor.textContent).toContain('one')
+    expect(editor.textContent).toContain('five')
+    expect(screen.queryByTestId('diff-scroll')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Diff view' })).toBeNull()
+  })
+
+  it('highlights only the added lines in the full file', async () => {
+    renderHunkView({ hunk: addOnlyHunk(), fileContent: FILE })
+
+    const editor = await screen.findByTestId('cm-editable')
+    await waitFor(() => {
+      const rows = editor.querySelectorAll('.cm-diff-row-add')
+      expect([...rows].map((row) => row.textContent)).toEqual(['two', 'four'])
+    })
+    expect(editor.querySelector('.cm-hunk-span')).toBeNull()
+  })
+
+  it('switches an add-only hunk back to the diff without expanding', async () => {
+    const user = userEvent.setup()
+    renderHunkView({ hunk: addOnlyHunk(), fileContent: FILE })
+
+    await user.click(screen.getByRole('button', { name: 'Show diff' }))
+
+    expect(screen.getByTestId('diff-scroll')).toBeTruthy()
+    expect(screen.queryByTestId('cm-editable')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Diff view' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'View full file' }))
+    expect(screen.getByTestId('cm-editable')).toBeTruthy()
+  })
+
+  it('opens a hunk that removes lines on the diff', () => {
+    renderHunkView({
+      hunk: fixtureHunk({
+        lines: [
+          {
+            type: 'del',
+            content: 'old',
+            oldLineNumber: 1,
+            newLineNumber: null,
+          },
+          {
+            type: 'add',
+            content: 'new',
+            oldLineNumber: null,
+            newLineNumber: 1,
+          },
+        ],
+      }),
+      fileContent: FILE,
+    })
+
+    expect(screen.getByTestId('diff-scroll')).toBeTruthy()
+    expect(screen.queryByTestId('cm-editable')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View full file' })).toBeNull()
+  })
+
+  it('shows the diff if the file cannot be loaded', () => {
+    renderHunkView({
+      hunk: addOnlyHunk(),
+      fileContentError: 'File not found',
+    })
+
+    expect(screen.getByTestId('diff-scroll')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Diff view' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Show diff' })).toBeNull()
+  })
+
+  it('picks the view for each hunk stepped to, not the one left', async () => {
+    const user = userEvent.setup()
+    const view = (hunk: Hunk) => (
+      <HunkView
+        hunk={hunk}
+        filePath="a.ts"
+        isFocused={false}
+        onFocus={() => {}}
+        onSetStatus={() => {}}
+        fileContent={FILE}
+        fileContentError={null}
+        fileContentLoading={false}
+        layout="side-by-side"
+        onLayoutChange={() => {}}
+        onPrev={null}
+        onNext={null}
+        position={{ index: 0, total: 3 }}
+        hasOpenQuestions={false}
+      />
+    )
+    const { rerender } = renderWithTheme(view(addOnlyHunk()))
+    await user.click(screen.getByRole('button', { name: 'Show diff' }))
+
+    rerender(
+      view(
+        addOnlyHunk({
+          id: 'a.txt@@hunk2',
+          newStart: 5,
+          newLines: 1,
+          lines: [
+            {
+              type: 'add',
+              content: 'five',
+              oldLineNumber: null,
+              newLineNumber: 5,
+            },
+          ],
+        }),
+      ),
+    )
+
+    const editor = screen.getByTestId('cm-editable')
+    await waitFor(() => {
+      const rows = editor.querySelectorAll('.cm-diff-row-add')
+      expect([...rows].map((row) => row.textContent)).toEqual(['five'])
+    })
+
+    rerender(view(fixtureHunk({ id: 'a.txt@@hunk3' })))
+
+    expect(screen.getByTestId('diff-scroll')).toBeTruthy()
+    expect(screen.queryByTestId('cm-editable')).toBeNull()
+  })
+
+  it('heads the diff with the file path', () => {
+    renderHunkView({ filePath: 'src/ui/src/components/ui/Button.tsx' })
+
+    expect(
+      screen.getByRole('region', {
+        name: 'src/ui/src/components/ui/Button.tsx',
+      }),
+    ).toBeTruthy()
+  })
+
+  it('keeps the file name whole in the heading and shortens only the folders', () => {
+    const path = 'src/ui/src/components/ui/Button.tsx'
+    renderHunkView({ filePath: path })
+
+    const diff = screen.getByRole('region', { name: path })
+    // Cut from the front: the ellipsis eats folders, never the name's end.
+    const box = within(diff).getByText(path).parentElement!
+    expect(getComputedStyle(box).direction).toBe('rtl')
+    expect(getComputedStyle(box).textOverflow).toBe('ellipsis')
   })
 })

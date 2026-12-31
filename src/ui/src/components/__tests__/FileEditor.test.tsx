@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view'
 import { waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -119,5 +120,29 @@ describe('FileEditor', () => {
     await waitFor(() => {
       expect(document.querySelector('.cm-content')!.textContent).toContain('x')
     })
+  })
+
+  it('does not scroll again when re-rendered with the same hunk', async () => {
+    const scroll = vi.spyOn(EditorView, 'scrollIntoView')
+    const editor = (hunk: Hunk) => (
+      <FileEditor
+        content={'one\ntwo\nthree'}
+        filePath="a.txt"
+        hunk={hunk}
+        onDocChanged={() => {}}
+        readOnly
+      />
+    )
+    const { rerender } = renderWithTheme(editor(fixtureHunk()))
+    await findEditor()
+    expect(scroll).toHaveBeenCalledTimes(1)
+
+    rerender(editor(fixtureHunk({ status: 'approved' })))
+    expect(scroll).toHaveBeenCalledTimes(1)
+
+    // A hunk elsewhere in the file still moves there.
+    rerender(editor(fixtureHunk({ newStart: 3, newLines: 1, lines: [] })))
+    expect(scroll).toHaveBeenCalledTimes(2)
+    scroll.mockRestore()
   })
 })
